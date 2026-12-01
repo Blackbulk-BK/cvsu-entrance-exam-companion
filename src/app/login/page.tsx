@@ -51,14 +51,14 @@ export default function LoginPage() {
             CvSU Entrance Exam Companion
           </h1>
           <p className="mt-2 text-sm text-[var(--text-secondary)]">
-            Sign in with your provisioned account (<strong>Chen</strong> or <strong>Yoni</strong>) to access your personal study plan, notes, and mock simulator.
+            Sign in using just your username (<strong>Chen</strong> or <strong>Yoni</strong>) and password—no email address needed.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="identifier" className="mb-1.5 block text-sm font-medium">
-              Username or Email
+              Username
             </label>
             <input
               id="identifier"
