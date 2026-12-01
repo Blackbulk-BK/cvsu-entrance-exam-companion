@@ -231,6 +231,38 @@ const VERBAL_MC_BANK: Array<Omit<AssessmentQuestion, "id" | "sourceTag">> = [
     explanation: "Ignore the prepositional phrase 'of answer sheets'; the singular subject 'stack' requires 'was'.",
     strategyHint: "Strip prepositional phrases between subject and verb.",
   },
+  {
+    categorySlug: "verbal",
+    topicSlug: "verb-grammar",
+    format: "multiple_choice",
+    difficulty: "medium",
+    prompt: "Short Reading Comprehension: 'Unlike memory-heavy subject exams, timed cognitive aptitude batteries reward steady pacing. Examinees who solve accurately for the first four minutes and sweep remaining blanks in the final minute consistently outperform those who guess blindly from the start.' What is the main idea?",
+    options: [
+      "Combining accurate initial solving with a final-minute sweep maximizes timed aptitude scores.",
+      "Blindly guessing from the first second produces the highest score.",
+      "Aptitude batteries rely strictly on memorizing Senior High formulas.",
+      "Examinees should leave unanswered rows blank rather than sweeping.",
+    ],
+    correctOption: "Combining accurate initial solving with a final-minute sweep maximizes timed aptitude scores.",
+    explanation: "The passage contrasts steady pacing (4-minute solve + 1-minute sweep) against blind guessing from the start.",
+    strategyHint: "Identify the central claim supported by all sentences in the paragraph.",
+  },
+  {
+    categorySlug: "verbal",
+    topicSlug: "verb-grammar",
+    format: "multiple_choice",
+    difficulty: "medium",
+    prompt: "Short Reading Comprehension: 'Urban green spaces lower neighborhood surface temperatures by shading pavement and releasing moisture through transpiration. Beyond cooling benefits, accessible parks encourage daily walking and reduce community stress levels.' Which statement is best supported?",
+    options: [
+      "Urban parks provide both environmental cooling and community health benefits.",
+      "Urban parks completely eliminate the need for public healthcare.",
+      "Transpiration raises neighborhood surface temperatures during summer.",
+      "Only rural forests are capable of cooling nearby ground surfaces.",
+    ],
+    correctOption: "Urban parks provide both environmental cooling and community health benefits.",
+    explanation: "Sentence 1 states the cooling effect; sentence 2 adds walking and reduced stress (health benefits).",
+    strategyHint: "Synthesize both sentences without choosing extreme or unsupported claims ('completely', 'only').",
+  },
 ];
 
 export function generateVerbalQuestions(count: number): AssessmentQuestion[] {

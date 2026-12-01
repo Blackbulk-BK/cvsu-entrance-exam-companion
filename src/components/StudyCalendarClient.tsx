@@ -10,7 +10,8 @@ import {
 } from "@/lib/curriculum/data";
 import { formatReadableDate } from "@/lib/manila-time";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import { Calendar, CheckCircle2, Clock, AlertTriangle, RotateCcw } from "lucide-react";
+import { Calendar, CheckCircle2, Clock, AlertTriangle, RotateCcw, Play } from "lucide-react";
+import { DayStudyWorkspace } from "@/components/DayStudyWorkspace";
 
 export interface DayStatusRecord {
   scheduled_date: string;
@@ -56,6 +57,7 @@ export function StudyCalendarClient({
   const [rescheduleTarget, setRescheduleTarget] = useState("");
   const [saving, setSaving] = useState(false);
   const [notifStatus, setNotifStatus] = useState<string | null>(null);
+  const [studyingDate, setStudyingDate] = useState<string | null>(null);
 
   const statusMap = useMemo(() => {
     const m = new Map<string, DayStatusRecord>();
@@ -217,6 +219,18 @@ export function StudyCalendarClient({
         </div>
       )}
 
+      {studyingDate === selectedDay.date && (
+        <DayStudyWorkspace
+          key={selectedDay.date}
+          userId={userId}
+          day={selectedDay}
+          onClose={() => setStudyingDate(null)}
+          onCompleteDay={async (dateKey) => {
+            await updateDayStatus(dateKey, "completed");
+          }}
+        />
+      )}
+
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Calendar Grid */}
         <div className="lg:col-span-2 space-y-4">
@@ -328,23 +342,39 @@ export function StudyCalendarClient({
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-3">
+            <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => updateDayStatus(selectedDay.date, "in_progress")}
-                className="btn-secondary px-3 py-1.5 text-xs"
+                onClick={() => {
+                  setStudyingDate(selectedDay.date);
+                  if (selectedStatus === "pending") {
+                    void updateDayStatus(selectedDay.date, "in_progress");
+                  }
+                }}
+                className="btn-primary flex w-full items-center justify-center gap-1.5 px-3 py-2 text-xs"
               >
-                Mark In Progress
+                <Play className="h-3.5 w-3.5" />
+                <span>Start Studying This Date</span>
               </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => updateDayStatus(selectedDay.date, "completed")}
-                className="btn-primary px-3 py-1.5 text-xs"
-              >
-                Mark Completed
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => updateDayStatus(selectedDay.date, "in_progress")}
+                  className="btn-secondary flex-1 px-3 py-1.5 text-xs"
+                >
+                  Mark In Progress
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => updateDayStatus(selectedDay.date, "completed")}
+                  className="btn-secondary flex-1 px-3 py-1.5 text-xs"
+                >
+                  Mark Completed
+                </button>
+              </div>
             </div>
 
             <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
