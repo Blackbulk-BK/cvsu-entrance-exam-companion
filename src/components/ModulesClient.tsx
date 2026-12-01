@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { CURRICULUM_CATEGORIES, type CategorySlug } from "@/lib/curriculum/data";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { AudioOverviewPlayer } from "@/components/AudioOverviewPlayer";
 import { CheckCircle2, Circle, Clock } from "lucide-react";
 
 export function ModulesClient({
@@ -102,6 +103,12 @@ export function ModulesClient({
           </p>
           <p className="mt-1 text-sm text-[var(--text-primary)]">{category.strategySummary}</p>
         </div>
+        <AudioOverviewPlayer
+          key={category.slug}
+          topicTitle={category.title}
+          categorySlug={category.slug}
+          fallbackScript={`${category.title}. Time limit is ${category.timeLimitMinutes} minutes for ${category.typicalItems}. ${category.description} Key strategy: ${category.strategyName}. ${category.strategySummary}`}
+        />
       </div>
 
       {/* Subtopics */}

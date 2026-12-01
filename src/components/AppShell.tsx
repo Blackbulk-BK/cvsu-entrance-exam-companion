@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 import { createBrowserSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { FloatingStudyDock } from "./FloatingStudyDock";
 
 interface NavGroup {
   label: string;
@@ -224,9 +225,10 @@ export function AppShell({
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8">
           {children}
         </main>
+        <FloatingStudyDock />
       </div>
     </div>
   );

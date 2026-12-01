@@ -12,6 +12,7 @@ import { formatReadableDate } from "@/lib/manila-time";
 import { generateQuestionsForCategory } from "@/lib/assessment/generators";
 import type { AssessmentQuestion } from "@/lib/assessment/types";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { AudioOverviewPlayer } from "@/components/AudioOverviewPlayer";
 import {
   BookOpen,
   Bot,
@@ -175,6 +176,13 @@ export function DayStudyWorkspace({
           </button>
         </div>
       </div>
+
+      {/* Audio Overview */}
+      <AudioOverviewPlayer
+        topicTitle={`Day ${day.dayNumber}: ${day.title}`}
+        categorySlug={day.categorySlugs[0]}
+        fallbackScript={`Welcome to Day ${day.dayNumber} of your CvSU Entrance Exam plan: ${day.title}. Today's focus is: ${day.objectives.join(" ")} Your recommended drill is: ${day.actionableDrill}. Remember to pace yourself using the four-minute solve plus one-minute sweep method, and ask the AI Tutor anytime if a rule is unclear.`}
+      />
 
       {/* Mode Tabs */}
       <div className="flex flex-wrap gap-2">

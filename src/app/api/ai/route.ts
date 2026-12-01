@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { generateWithAiFailover, getProviderHealthSnapshots } from "@/lib/ai/providers";
-import { CURRICULUM_CATEGORIES } from "@/lib/curriculum/data";
+import { CURRICULUM_CATEGORIES, STUDY_PHASES, STUDY_PLAN_DAYS } from "@/lib/curriculum/data";
+import { getManilaNowInfo } from "@/lib/manila-time";
 
 // Simple per-user sliding-window rate limiter (25 requests per 5 minutes)
 const rateBucket = new Map<string, number[]>();
@@ -26,6 +27,7 @@ const AiRequestSchema = z.object({
     "saved_learning_summary",
     "reflection_feedback",
     "recommend_study",
+    "audio_overview",
   ]),
   categorySlug: z.string().optional(),
   prompt: z.string().max(8000).optional(),
@@ -83,24 +85,67 @@ export async function POST(request: Request) {
 
     const req = parsed.data;
     const categoryInfo = CURRICULUM_CATEGORIES.find((c) => c.slug === req.categorySlug);
+    const manilaNow = getManilaNowInfo();
+
+    const scheduleSummary = STUDY_PLAN_DAYS.map(
+      (d) => `Day ${d.dayNumber} (${d.date}, Phase ${d.phaseId}): ${d.title} [${d.categorySlugs.join(", ") || "logistics"}] — ${d.actionableDrill}`
+    ).join("\n");
+
+    const curriculumSummary = CURRICULUM_CATEGORIES.map(
+      (c) => `- ${c.title} (${c.timeLimitMinutes}m, ${c.typicalItems}): Strategy=${c.strategyName}. Subtopics: ${c.subtopics.map((s) => s.title).join("; ")}`
+    ).join("\n");
 
     let perfContextText = "";
-    if (req.includePerformanceContext) {
-      const { data: recentAttempts } = await supabase
-        .from("quiz_attempts")
-        .select("category_slug, score_percent, weak_topics, created_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(8);
+    if (req.includePerformanceContext !== false && (req.action === "coach" || req.action === "recommend_study" || req.action === "audio_overview")) {
+      const [{ data: recentAttempts }, { data: dayStatuses }, { data: topicProg }, { data: sessions }, { data: learnings }] =
+        await Promise.all([
+          supabase
+            .from("quiz_attempts")
+            .select("category_slug, score_percent, weak_topics, created_at")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: false })
+            .limit(8),
+          supabase
+            .from("study_day_statuses")
+            .select("scheduled_date, status")
+            .eq("user_id", user.id),
+          supabase
+            .from("topic_progress")
+            .select("topic_slug, status")
+            .eq("user_id", user.id),
+          supabase
+            .from("study_sessions")
+            .select("active_seconds")
+            .eq("user_id", user.id),
+          supabase
+            .from("saved_learnings")
+            .select("title, category_slug")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: false })
+            .limit(5),
+        ]);
 
-      if (recentAttempts && recentAttempts.length > 0) {
-        perfContextText = `\nUser recent quiz performance (persisted records):\n${recentAttempts
-          .map(
-            (a) =>
-              `- ${a.category_slug}: ${a.score_percent}% (weak topics: ${(a.weak_topics ?? []).join(", ") || "none logged"})`
-          )
-          .join("\n")}`;
-      }
+      const totalMinutes = Math.round(
+        (sessions ?? []).reduce((a, s) => a + (s.active_seconds ?? 0), 0) / 60
+      );
+      const completedDays = (dayStatuses ?? []).filter((d) => d.status === "completed").map((d) => d.scheduled_date);
+      const masteredTopics = (topicProg ?? []).filter((t) => t.status === "mastered").map((t) => t.topic_slug);
+
+      perfContextText = `\nUser Live Study State (Asia/Manila today: ${manilaNow.dateKey}):
+- Total tracked study time: ${totalMinutes} minutes
+- Completed calendar dates: ${completedDays.join(", ") || "none yet"}
+- Mastered topics: ${masteredTopics.join(", ") || "none yet"}
+- Recent saved learnings: ${(learnings ?? []).map((l) => l.title).join("; ") || "none yet"}
+- Recent quiz attempts:\n${
+        (recentAttempts ?? []).length > 0
+          ? (recentAttempts ?? [])
+              .map(
+                (a) =>
+                  `  * ${a.category_slug}: ${a.score_percent}% (weak: ${(a.weak_topics ?? []).join(", ") || "none"})`
+              )
+              .join("\n")
+          : "  * No quiz attempts yet"
+      }`;
     }
 
     let systemPrompt =
@@ -109,11 +154,15 @@ export async function POST(request: Request) {
     let jsonMode = false;
 
     if (req.action === "coach") {
-      systemPrompt += `\nFollow this structured coaching workflow when teaching or guiding:\n1. Introduce topic & learning objectives.\n2. Explain essential concepts and rules.\n3. Show worked examples.\n4. Give guided practice (labeled Practice Question).\n5. Check understanding / highlight traps.\n6. Suggest next study activity and offer key takeaways to save.${
+      systemPrompt += `\nYou have full access to the 31-Day CvSU Study Plan (Dec 5, 2026 - Jan 4, 2027), all 7 curriculum domains, and (when permitted) the learner's persisted progress. If the user asks what to study on any specific date (e.g., December 5), look up the exact day in the schedule below and explain the topic, objectives, and drill.\n\nPhases:\n${STUDY_PHASES.map((p) => `Phase ${p.id} (${p.dateRangeLabel}): ${p.title}`).join("\n")}\n\n31-Day Schedule:\n${scheduleSummary}\n\nCurriculum Domains:\n${curriculumSummary}${
         categoryInfo
-          ? `\nSelected domain: ${categoryInfo.title}. Key exam strategy: ${categoryInfo.strategyName} (${categoryInfo.strategySummary}).`
+          ? `\n\nActive Domain Focus: ${categoryInfo.title}. Key exam strategy: ${categoryInfo.strategyName} (${categoryInfo.strategySummary}).`
           : ""
       }${perfContextText}`;
+    } else if (req.action === "audio_overview") {
+      systemPrompt =
+        "You are creating a clear, engaging 60-to-90-second spoken Audio Overview for a student studying for the CvSU Indang Entrance Exam. Write in natural spoken sentences without markdown symbols, tables, or bullet asterisks—easy to listen to via text-to-speech. Cover: (1) what today's topic is and why it matters on the 5-minute test, (2) the key rule or shortcut, (3) one quick mental example, and (4) one encouragement tip.";
+      userPrompt = `${req.prompt ?? "Create a study audio overview."}\n\nRelevant Curriculum:\n${curriculumSummary}${perfContextText}`;
     } else if (req.action === "notebook_qa") {
       const srcBlock = (req.sources ?? [])
         .map((s, idx) => `[Source ${idx + 1}: ${s.title}]\n${s.content}`)

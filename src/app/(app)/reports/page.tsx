@@ -1,15 +1,14 @@
 import { requireAuthenticatedContext } from "@/lib/auth-user";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { computeDashboardMetrics } from "@/lib/analytics";
-import { APP_TIMEZONE, getManilaNowInfo } from "@/lib/manila-time";
+import { addDaysToDateKey, APP_TIMEZONE, getManilaNowInfo, toDateKeyInTimezone } from "@/lib/manila-time";
 import { PrintButton } from "@/components/PrintButton";
-
-export const dynamic = "force-dynamic";
 
 export default async function ReportsPage() {
   const ctx = await requireAuthenticatedContext();
   const supabase = await createServerSupabaseClient();
   const manila = getManilaNowInfo();
+  const weekStartKey = addDaysToDateKey(manila.dateKey, -6);
 
   const [
     { data: sessions },
@@ -18,6 +17,8 @@ export default async function ReportsPage() {
     { data: quizAttempts },
     { data: examAttempts },
     { data: flashcardReviews },
+    { data: savedLearnings },
+    { data: reflections },
   ] = await Promise.all([
     supabase
       .from("study_sessions")
@@ -38,12 +39,20 @@ export default async function ReportsPage() {
       .order("created_at", { ascending: false }),
     supabase
       .from("exam_attempts")
-      .select("id, overall_percent, total_questions, total_correct, status, completed_at")
+      .select("id, config_type, overall_percent, total_questions, total_correct, status, completed_at")
       .eq("user_id", ctx.userId)
       .order("started_at", { ascending: false }),
     supabase
       .from("flashcard_reviews")
       .select("reviewed_at, rating")
+      .eq("user_id", ctx.userId),
+    supabase
+      .from("saved_learnings")
+      .select("id, title, saved_date")
+      .eq("user_id", ctx.userId),
+    supabase
+      .from("learning_reflections")
+      .select("id, created_at")
       .eq("user_id", ctx.userId),
   ]);
 
@@ -59,16 +68,36 @@ export default async function ReportsPage() {
     manila.dateKey
   );
 
+  // Daily (Today in Manila)
+  const todayMinutes = Math.round(
+    (sessions ?? [])
+      .filter((s) => toDateKeyInTimezone(new Date(s.ended_at), APP_TIMEZONE) === manila.dateKey)
+      .reduce((a, s) => a + (s.active_seconds ?? 0), 0) / 60
+  );
+  const todayQuizzes = (quizAttempts ?? []).filter(
+    (q) => toDateKeyInTimezone(new Date(q.created_at), APP_TIMEZONE) === manila.dateKey
+  );
+  const todayQuestions = todayQuizzes.reduce((a, q) => a + q.total_questions, 0);
+  const todayCorrect = todayQuizzes.reduce((a, q) => a + q.correct_count, 0);
+
+  // Weekly (Last 7 days in Manila)
+  const weekMinutes = metrics.dailyDurationLast7.reduce((a, d) => a + d.minutes, 0);
+  const weekQuizzes = (quizAttempts ?? []).filter(
+    (q) => toDateKeyInTimezone(new Date(q.created_at), APP_TIMEZONE) >= weekStartKey
+  );
+  const weekQuestions = weekQuizzes.reduce((a, q) => a + q.total_questions, 0);
+  const weekCorrect = weekQuizzes.reduce((a, q) => a + q.correct_count, 0);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-secondary)]">
-            Timezone: {APP_TIMEZONE} • As of {manila.dateKey}
+            Timezone: {APP_TIMEZONE} • Report Date: {manila.dateKey}
           </p>
-          <h1 className="text-2xl font-bold">Performance Reports &amp; Analytics</h1>
+          <h1 className="text-2xl font-bold">Clear Performance Report ({ctx.displayName})</h1>
         </div>
-        <div className="no-print flex gap-2">
+        <div className="no-print flex flex-wrap gap-2">
           <a href="/api/reports/export?period=overall" className="btn-secondary px-3 py-1.5 text-xs">
             Export CSV
           </a>
@@ -76,30 +105,71 @@ export default async function ReportsPage() {
         </div>
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="surface-card p-4">
-          <p className="text-xs text-[var(--text-muted)]">Total Preparation Time</p>
-          <p className="text-2xl font-bold">{metrics.totalTrackedMinutes} mins</p>
-          <p className="text-xs text-[var(--text-secondary)]">{metrics.sessionCount} logged sessions</p>
-        </div>
-        <div className="surface-card p-4">
-          <p className="text-xs text-[var(--text-muted)]">Curriculum Coverage</p>
-          <p className="text-2xl font-bold">{metrics.curriculumCompletionPct}%</p>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {metrics.topicsCompleted} / {metrics.topicsTotal} topics mastered
+      {/* Clear Plain-Language Executive Summary */}
+      <section className="surface-card border-[var(--brand-primary)] bg-[var(--bg-tint)] p-5 space-y-2">
+        <h2 className="text-base font-bold text-[var(--brand-primary)]">Executive Study Summary</h2>
+        <p className="text-sm text-[var(--text-primary)]">
+          {metrics.questionsAnswered === 0 && metrics.sessionCount === 0
+            ? "No study sessions or quiz attempts have been recorded yet. Start any date in the 31-Day Calendar or take a quick practice quiz to populate your Daily, Weekly, and Overall metrics."
+            : `You have logged ${metrics.totalTrackedMinutes} active study minutes across ${metrics.sessionCount} session(s), answered ${metrics.questionsAnswered} questions with ${metrics.overallAccuracyPct ?? 0}% overall accuracy, and completed ${metrics.topicsCompleted} of ${metrics.topicsTotal} topics. ${
+                metrics.strongestCategory ? `Strongest domain: ${metrics.strongestCategory}. ` : ""
+              }${metrics.weakestCategory ? `Next priority focus: ${metrics.weakestCategory}.` : ""}`}
+        </p>
+      </section>
+
+      {/* Daily / Weekly / Overall Comparison */}
+      <section className="grid gap-4 md:grid-cols-3">
+        <div className="surface-card p-5 space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-secondary)]">
+            Daily ({manila.dateKey})
           </p>
+          <p className="text-2xl font-bold">{todayMinutes} min</p>
+          <ul className="text-xs text-[var(--text-secondary)] space-y-1">
+            <li>Questions answered: {todayQuestions}</li>
+            <li>
+              Today&apos;s accuracy:{" "}
+              {todayQuestions > 0 ? `${((todayCorrect / todayQuestions) * 100).toFixed(1)}%` : "—"}
+            </li>
+            <li>
+              Saved learnings today:{" "}
+              {(savedLearnings ?? []).filter((l) => l.saved_date === manila.dateKey).length}
+            </li>
+          </ul>
         </div>
-        <div className="surface-card p-4">
-          <p className="text-xs text-[var(--text-muted)]">Overall Accuracy</p>
-          <p className="text-2xl font-bold">
-            {metrics.overallAccuracyPct !== null ? `${metrics.overallAccuracyPct}%` : "—"}
+
+        <div className="surface-card p-5 space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-secondary)]">
+            Weekly ({weekStartKey} – {manila.dateKey})
           </p>
-          <p className="text-xs text-[var(--text-secondary)]">{metrics.questionsAnswered} questions answered</p>
+          <p className="text-2xl font-bold">{weekMinutes} min</p>
+          <ul className="text-xs text-[var(--text-secondary)] space-y-1">
+            <li>Questions answered: {weekQuestions}</li>
+            <li>
+              Weekly accuracy:{" "}
+              {weekQuestions > 0 ? `${((weekCorrect / weekQuestions) * 100).toFixed(1)}%` : "—"}
+            </li>
+            <li>Current study streak: {metrics.studyStreakDays} day(s)</li>
+          </ul>
+        </div>
+
+        <div className="surface-card p-5 space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-secondary)]">
+            Overall Cycle Summary
+          </p>
+          <p className="text-2xl font-bold">{metrics.curriculumCompletionPct}% plan</p>
+          <ul className="text-xs text-[var(--text-secondary)] space-y-1">
+            <li>Total tracked time: {metrics.totalTrackedMinutes} min</li>
+            <li>Flashcards reviewed: {metrics.flashcardsReviewed}</li>
+            <li>
+              Saved learnings: {(savedLearnings ?? []).length} • Reflections: {(reflections ?? []).length}
+            </li>
+          </ul>
         </div>
       </section>
 
+      {/* Domain Accuracy Table */}
       <section className="surface-card p-5 space-y-3">
-        <h2 className="text-base font-semibold">Category Breakdown</h2>
+        <h2 className="text-base font-semibold">Category Accuracy &amp; Study Time</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs sm:text-sm border-collapse">
             <thead>
@@ -124,6 +194,7 @@ export default async function ReportsPage() {
         </div>
       </section>
 
+      {/* Mock Exam History */}
       <section className="surface-card p-5 space-y-3">
         <h2 className="text-base font-semibold">Mock Examination History</h2>
         {(examAttempts ?? []).length === 0 ? (
@@ -131,9 +202,9 @@ export default async function ReportsPage() {
         ) : (
           <ul className="space-y-2 text-xs">
             {(examAttempts ?? []).map((e) => (
-              <li key={e.id} className="flex justify-between rounded border border-[var(--border-subtle)] p-2.5">
+              <li key={e.id} className="flex flex-wrap justify-between gap-2 rounded border border-[var(--border-subtle)] p-2.5">
                 <span>
-                  Mock ({e.status}) • {e.total_correct}/{e.total_questions} correct
+                  {e.config_type.replace("_", " ")} ({e.status}) • {e.total_correct}/{e.total_questions} correct
                 </span>
                 <span className="font-bold text-[var(--brand-primary)]">{e.overall_percent}%</span>
               </li>
