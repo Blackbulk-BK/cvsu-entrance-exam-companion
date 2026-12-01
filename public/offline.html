@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Offline — CvSU Entrance Exam Companion</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #fafaf8;
+      color: #1c2420;
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      max-width: 440px;
+      background: #ffffff;
+      border: 1px solid #e2e6e3;
+      border-radius: 10px;
+      padding: 28px;
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 8px; color: #14532d; }
+    p { font-size: 0.95rem; line-height: 1.5; color: #4b5750; margin: 0 0 16px; }
+    button {
+      background: #14532d;
+      color: #ffffff;
+      border: 0;
+      border-radius: 6px;
+      padding: 10px 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>You are currently offline</h1>
+    <p>CvSU Entrance Exam Companion requires an active connection for account sync, Supabase persistence, and AI Coach/Notebook requests. Your locally queued study changes will sync automatically once your connection returns.</p>
+    <button onclick="window.location.reload()">Try reconnecting</button>
+  </main>
+</body>
+</html>
