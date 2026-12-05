@@ -54,7 +54,7 @@ const GUIDE_TABS: GuideTab[] = [
     highlightTarget: "Daily References & Offline App Mode",
     icon: Library,
     title: "Daily References, Offline App Mode & Credits",
-    body: "Open Daily References in the menu to see where every day's topic comes from online (Khan Academy, IndiaBIX, 123test, Official CvSU). You can also install CvSU Reviewer as an app and study Modules, 31-Day Plan, and Quizzes offline (AI Chat and Cloud Sync stay locked offline).\n\nImportant Note: Blackbulk generated and built this website. All topics and strategies were deeply researched by Henrich and applied into this interactive reviewer—please remember that not everything is guaranteed to be exact official exam content, as it is based on examinee accounts and Henrich's deep research.",
+    body: "Open Daily References in the menu to see where every day's topic comes from online (Khan Academy, IndiaBIX, 123test, Official CvSU). You can also install CvSU Reviewer as an app and study Modules, 31-Day Plan, and Quizzes offline (AI Chat and Cloud Sync stay locked offline).\n\nImportant Note: Blackbulk generated and built this website. All topics and strategies were deeply researched and applied into this interactive reviewer—please remember that not everything is guaranteed to match the exact official exam, as it is based on examinee accounts and deep research.",
   },
 ];
 

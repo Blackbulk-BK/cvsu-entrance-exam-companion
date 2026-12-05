@@ -32,7 +32,7 @@ export default async function DailyReferencesPage() {
         </p>
         <h1 className="text-2xl font-extrabold">Daily Topic References (Day 1 – Day 31)</h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          See the exact online study references behind every day&apos;s topic in the 31-day plan (researched by Henrich G. Angeles), plus official CvSU portals.
+          See the exact online study references behind every day&apos;s deeply researched topic in the 31-day plan, plus official CvSU portals.
         </p>
       </div>
 
