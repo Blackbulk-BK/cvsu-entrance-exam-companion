@@ -72,13 +72,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (user && pathname !== "/change-password" && !pathname.startsWith("/api/")) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("must_change_password")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profile?.must_change_password) {
+    if (user.user_metadata?.must_change_password === true) {
       const cpUrl = request.nextUrl.clone();
       cpUrl.pathname = "/change-password";
       return NextResponse.redirect(cpUrl);

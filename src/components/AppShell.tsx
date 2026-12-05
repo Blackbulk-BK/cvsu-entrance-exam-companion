@@ -148,6 +148,7 @@ export function AppShell({
                     <li key={item.href}>
                       <Link
                         href={item.href}
+                        prefetch={true}
                         onClick={() => {
                           play("click");
                           setMobileOpen(false);
@@ -277,6 +278,7 @@ export function AppShell({
               <Link
                 key={tab.href}
                 href={tab.href}
+                prefetch={true}
                 onClick={() => play("click")}
                 className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-semibold ${
                   active ? "text-[var(--brand-primary)] bg-[var(--bg-tint)]" : "text-[var(--text-muted)]"

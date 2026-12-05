@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CURRICULUM_CATEGORIES,
@@ -13,8 +13,9 @@ import { generateQuestionsForCategory } from "@/lib/assessment/generators";
 import type { AssessmentQuestion } from "@/lib/assessment/types";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { AudioOverviewPlayer } from "@/components/AudioOverviewPlayer";
-import { useSound } from "@/components/SoundProvider";
 import { CoachMascotVector, DomainVectorBadge } from "@/components/VectorIllustrations";
+import { MarkdownMessage } from "@/components/MarkdownMessage";
+import { SpeakButton } from "@/components/SpeakButton";
 import {
   BookOpen,
   Bot,
@@ -42,14 +43,16 @@ export function DayStudyWorkspace({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [timerRunning, setTimerRunning] = useState(true);
   const [startedAt] = useState(() => new Date().toISOString());
+  const elapsedRef = useRef(0);
+  const savedSecondsRef = useRef(0);
 
-  // Inline AI Tutor state
+  // Auto-saved AI Tutor chat for this specific date
+  const contextKey = `day-${day.date}`;
   const [tutorInput, setTutorInput] = useState("");
   const [tutorLoading, setTutorLoading] = useState(false);
   const [tutorError, setTutorError] = useState<string | null>(null);
   const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; text: string }>>([]);
 
-  // Inline 5-item Drill state
   const primaryCategory: CategorySlug | "mixed" =
     day.categorySlugs.length === 1 ? day.categorySlugs[0] : day.categorySlugs.length > 1 ? "mixed" : "numerical";
   const [drillQuestions, setDrillQuestions] = useState<AssessmentQuestion[]>(() =>
@@ -57,8 +60,6 @@ export function DayStudyWorkspace({
   );
   const [drillAnswers, setDrillAnswers] = useState<Record<string, string>>({});
 
-  // Takeaway + completion state
-  const { play } = useSound();
   const [takeaway, setTakeaway] = useState("");
   const [savingComplete, setSavingComplete] = useState(false);
 
@@ -66,6 +67,41 @@ export function DayStudyWorkspace({
     if (day.categorySlugs.length === 0) return [];
     return CURRICULUM_CATEGORIES.filter((c) => day.categorySlugs.includes(c.slug));
   }, [day.categorySlugs]);
+
+  const lessonSummaryText = useMemo(() => {
+    const catText = relevantCategories
+      .map(
+        (c) =>
+          `${c.title}. Strategy: ${c.strategyName} (${c.strategySummary}). Key subtopics: ${c.subtopics
+            .map((s) => `${s.title}: ${s.keyRules.join(" ")} Example: ${s.workedExample.prompt} -> ${s.workedExample.answer}`)
+            .join(" | ")}`
+      )
+      .join("\n");
+    return `Day ${day.dayNumber}: ${day.title}. Objectives: ${day.objectives.join(" ")}. Drill: ${day.actionableDrill}.\n${catText}`;
+  }, [day, relevantCategories]);
+
+  // Load saved chat history & restore any prior in-progress drill/time checkpoint
+  useEffect(() => {
+    const loadSaved = async () => {
+      try {
+        const res = await fetch(`/api/chats?contextKey=${encodeURIComponent(contextKey)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.messages)) {
+            setMessages(
+              data.messages.map((m: { role: "user" | "assistant"; content: string }) => ({
+                role: m.role,
+                text: m.content,
+              }))
+            );
+          }
+        }
+      } catch {
+        // Ignore
+      }
+    };
+    void loadSaved();
+  }, [contextKey]);
 
   useEffect(() => {
     const onVis = () => {
@@ -77,9 +113,52 @@ export function DayStudyWorkspace({
 
   useEffect(() => {
     if (!timerRunning) return;
-    const id = window.setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
+    const id = window.setInterval(() => {
+      setElapsedSeconds((s) => {
+        const next = s + 1;
+        elapsedRef.current = next;
+        return next;
+      });
+    }, 1000);
     return () => window.clearInterval(id);
   }, [timerRunning]);
+
+  // Auto-save active study progress every 45 seconds so progress is never lost
+  useEffect(() => {
+    const interval = window.setInterval(async () => {
+      const delta = elapsedRef.current - savedSecondsRef.current;
+      if (delta < 30) return;
+      try {
+        const supabase = createBrowserSupabaseClient();
+        await supabase.from("study_sessions").insert({
+          user_id: userId,
+          mode: "custom",
+          category_slug: day.categorySlugs[0] ?? null,
+          scheduled_date: day.date,
+          active_seconds: delta,
+          notes: `Auto-saved progress: ${day.title}`,
+          started_at: startedAt,
+          ended_at: new Date().toISOString(),
+        });
+        savedSecondsRef.current = elapsedRef.current;
+      } catch {
+        // Non-blocking
+      }
+    }, 45_000);
+    return () => window.clearInterval(interval);
+  }, [day, startedAt, userId]);
+
+  const persistChat = async (role: "user" | "assistant", content: string) => {
+    try {
+      await fetch("/api/chats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contextKey, role, content }),
+      });
+    } catch {
+      // Non-blocking
+    }
+  };
 
   const askTutor = async (customPrompt?: string) => {
     const q = (customPrompt ?? tutorInput).trim();
@@ -88,6 +167,8 @@ export function DayStudyWorkspace({
     setMessages((prev) => [...prev, { role: "user", text: q }]);
     if (!customPrompt) setTutorInput("");
     setTutorLoading(true);
+    void persistChat("user", q);
+
     try {
       const contextPrefix = `We are studying Day ${day.dayNumber} (${day.date}): "${day.title}". Objectives: ${day.objectives.join(" ")} Actionable drill: ${day.actionableDrill}.`;
       const res = await fetch("/api/ai", {
@@ -105,6 +186,7 @@ export function DayStudyWorkspace({
         return;
       }
       setMessages((prev) => [...prev, { role: "assistant", text: data.text }]);
+      void persistChat("assistant", data.text);
     } catch {
       setTutorError("Network error reaching AI Tutor.");
     } finally {
@@ -112,21 +194,46 @@ export function DayStudyWorkspace({
     }
   };
 
-  const handleFinishAndUnderstand = async () => {
-    setSavingComplete(true);
-    try {
-      const supabase = createBrowserSupabaseClient();
-      if (elapsedSeconds >= 10) {
+  const handleCloseAndSaveProgress = async () => {
+    const delta = elapsedRef.current - savedSecondsRef.current;
+    if (delta >= 10) {
+      try {
+        const supabase = createBrowserSupabaseClient();
         await supabase.from("study_sessions").insert({
           user_id: userId,
           mode: "custom",
           category_slug: day.categorySlugs[0] ?? null,
           scheduled_date: day.date,
-          active_seconds: elapsedSeconds,
-          notes: `Calendar study: ${day.title}`,
+          active_seconds: delta,
+          notes: `Calendar study checkpoint: ${day.title}`,
           started_at: startedAt,
           ended_at: new Date().toISOString(),
         });
+        savedSecondsRef.current = elapsedRef.current;
+      } catch {
+        // Ignore
+      }
+    }
+    onClose();
+  };
+
+  const handleFinishAndUnderstand = async () => {
+    setSavingComplete(true);
+    try {
+      const supabase = createBrowserSupabaseClient();
+      const delta = elapsedRef.current - savedSecondsRef.current;
+      if (delta >= 10) {
+        await supabase.from("study_sessions").insert({
+          user_id: userId,
+          mode: "custom",
+          category_slug: day.categorySlugs[0] ?? null,
+          scheduled_date: day.date,
+          active_seconds: delta,
+          notes: `Calendar study completed: ${day.title}`,
+          started_at: startedAt,
+          ended_at: new Date().toISOString(),
+        });
+        savedSecondsRef.current = elapsedRef.current;
       }
       if (takeaway.trim()) {
         await supabase.from("saved_learnings").insert({
@@ -139,7 +246,6 @@ export function DayStudyWorkspace({
         });
       }
       await onCompleteDay(day.date);
-      play("levelup");
       onClose();
     } finally {
       setSavingComplete(false);
@@ -179,20 +285,21 @@ export function DayStudyWorkspace({
           </button>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => void handleCloseAndSaveProgress()}
             className="btn-secondary p-1.5"
-            aria-label="Close study workspace"
+            aria-label="Save progress and close workspace"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Audio Overview */}
+      {/* Generative Audio Overview */}
       <AudioOverviewPlayer
         topicTitle={`Day ${day.dayNumber}: ${day.title}`}
         categorySlug={day.categorySlugs[0]}
-        fallbackScript={`Welcome to Day ${day.dayNumber} of your CvSU Entrance Exam plan: ${day.title}. Today's focus is: ${day.objectives.join(" ")} Your recommended drill is: ${day.actionableDrill}. Remember to pace yourself using the four-minute solve plus one-minute sweep method, and ask the AI Tutor anytime if a rule is unclear.`}
+        lessonContext={lessonSummaryText}
+        fallbackScript={`Welcome to Day ${day.dayNumber} of your CvSU Entrance Exam plan: ${day.title}. Today's focus is: ${day.objectives.join(" ")} Your recommended drill is: ${day.actionableDrill}.`}
       />
 
       {/* Mode Tabs */}
@@ -202,8 +309,8 @@ export function DayStudyWorkspace({
           onClick={() => setActiveTab("lesson")}
           className={
             activeTab === "lesson"
-              ? "btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs"
-              : "btn-secondary flex items-center gap-1.5 px-3 py-1.5 text-xs"
+              ? "btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs shrink-0"
+              : "btn-secondary flex items-center gap-1.5 px-3 py-1.5 text-xs shrink-0"
           }
         >
           <BookOpen className="h-3.5 w-3.5" />
@@ -214,8 +321,8 @@ export function DayStudyWorkspace({
           onClick={() => setActiveTab("tutor")}
           className={
             activeTab === "tutor"
-              ? "btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs"
-              : "btn-secondary flex items-center gap-1.5 px-3 py-1.5 text-xs"
+              ? "btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs shrink-0"
+              : "btn-secondary flex items-center gap-1.5 px-3 py-1.5 text-xs shrink-0"
           }
         >
           <Bot className="h-3.5 w-3.5" />
@@ -226,16 +333,16 @@ export function DayStudyWorkspace({
           onClick={() => setActiveTab("drill")}
           className={
             activeTab === "drill"
-              ? "btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs"
-              : "btn-secondary flex items-center gap-1.5 px-3 py-1.5 text-xs"
+              ? "btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs shrink-0"
+              : "btn-secondary flex items-center gap-1.5 px-3 py-1.5 text-xs shrink-0"
           }
         >
           <ClipboardCheck className="h-3.5 w-3.5" />
           <span>3. Check Understanding (5 Items)</span>
         </button>
         {day.isMockExamDay && (
-          <Link href="/mock-exam" className="btn-secondary px-3 py-1.5 text-xs font-semibold">
-            Open Full Timed Mock Simulator →
+          <Link href="/mock-exam" className="btn-secondary px-3 py-1.5 text-xs font-semibold shrink-0">
+            Open Timed Mock Simulator →
           </Link>
         )}
       </div>
@@ -290,7 +397,7 @@ export function DayStudyWorkspace({
         </div>
       )}
 
-      {/* Tab 2: Inline AI Tutor */}
+      {/* Tab 2: Auto-Saved Markdown AI Tutor */}
       {activeTab === "tutor" && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-1.5">
@@ -312,22 +419,31 @@ export function DayStudyWorkspace({
             ))}
           </div>
 
-          <div className="max-h-72 overflow-y-auto space-y-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+          <div className="max-h-80 overflow-y-auto space-y-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
             {messages.length === 0 ? (
               <p className="text-xs text-[var(--text-muted)]">
-                Ask anything about <strong>{day.title}</strong> until every concept feels clear.
+                Ask anything about <strong>{day.title}</strong> until every concept feels clear. Your chat saves automatically!
               </p>
             ) : (
               messages.map((m, idx) => (
                 <div
                   key={idx}
-                  className={`rounded p-3 text-xs whitespace-pre-wrap ${
+                  className={`rounded-lg p-3 text-xs ${
                     m.role === "user"
                       ? "bg-[var(--bg-tint)] ml-8 font-medium"
-                      : "bg-[var(--bg-surface)] border border-[var(--border-subtle)] mr-4"
+                      : "bg-[var(--bg-surface)] border border-[var(--border-subtle)] mr-2"
                   }`}
                 >
-                  {m.text}
+                  {m.role === "assistant" ? (
+                    <>
+                      <MarkdownMessage content={m.text} />
+                      <div className="mt-2 flex justify-end border-t border-[var(--border-subtle)] pt-1.5">
+                        <SpeakButton text={m.text} label="Listen" />
+                      </div>
+                    </>
+                  ) : (
+                    <p className="whitespace-pre-wrap">{m.text}</p>
+                  )}
                 </div>
               ))
             )}
@@ -398,10 +514,7 @@ export function DayStudyWorkspace({
                     <button
                       key={opt}
                       type="button"
-                      onClick={() => {
-                        setDrillAnswers((prev) => ({ ...prev, [q.id]: opt }));
-                        play(opt === q.correctOption ? "correct" : "wrong");
-                      }}
+                      onClick={() => setDrillAnswers((prev) => ({ ...prev, [q.id]: opt }))}
                       className={`rounded border px-3 py-1.5 text-xs ${
                         sel === opt
                           ? opt === q.correctOption

@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { Bot, Highlighter, Plus, Send, StickyNote, Trash2, X } from "lucide-react";
 import { createBrowserSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { MarkdownMessage } from "@/components/MarkdownMessage";
+import { SpeakButton } from "@/components/SpeakButton";
 
 interface FloatingHighlightNote {
   id: string;
@@ -19,6 +21,28 @@ export function FloatingStudyDock() {
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiMessages, setAiMessages] = useState<Array<{ role: "user" | "assistant"; text: string }>>([]);
   const [aiLoading, setAiLoading] = useState(false);
+
+  useEffect(() => {
+    if (openPanel !== "ai" || aiMessages.length > 0) return;
+    const load = async () => {
+      try {
+        const res = await fetch("/api/chats?contextKey=floating-dock");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.messages)) {
+          setAiMessages(
+            data.messages.map((m: { role: "user" | "assistant"; content: string }) => ({
+              role: m.role,
+              text: m.content,
+            }))
+          );
+        }
+      } catch {
+        // Ignore
+      }
+    };
+    void load();
+  }, [openPanel, aiMessages.length]);
 
   // Floating Digital Notes + Highlights state
   const [notes, setNotes] = useState<FloatingHighlightNote[]>([]);
@@ -122,6 +146,12 @@ export function FloatingStudyDock() {
     setAiMessages((prev) => [...prev, { role: "user", text: q }]);
     setAiPrompt("");
     setAiLoading(true);
+    void fetch("/api/chats", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contextKey: "floating-dock", role: "user", content: q }),
+    }).catch(() => {});
+
     try {
       const res = await fetch("/api/ai", {
         method: "POST",
@@ -133,13 +163,15 @@ export function FloatingStudyDock() {
         }),
       });
       const data = await res.json();
-      setAiMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          text: res.ok ? data.text : data.error || "AI assistant unavailable.",
-        },
-      ]);
+      const reply = res.ok ? data.text : data.error || "AI assistant unavailable.";
+      setAiMessages((prev) => [...prev, { role: "assistant", text: reply }]);
+      if (res.ok) {
+        void fetch("/api/chats", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contextKey: "floating-dock", role: "assistant", content: reply }),
+        }).catch(() => {});
+      }
     } catch {
       setAiMessages((prev) => [
         ...prev,
@@ -308,13 +340,22 @@ export function FloatingStudyDock() {
               aiMessages.map((m, idx) => (
                 <div
                   key={idx}
-                  className={`rounded p-2.5 text-xs whitespace-pre-wrap ${
+                  className={`rounded-lg p-2.5 text-xs ${
                     m.role === "user"
                       ? "bg-[var(--bg-tint)] ml-6 font-medium"
-                      : "bg-[var(--bg-muted)] border border-[var(--border-subtle)] mr-3"
+                      : "bg-[var(--bg-surface)] border border-[var(--border-subtle)] mr-2"
                   }`}
                 >
-                  {m.text}
+                  {m.role === "assistant" ? (
+                    <>
+                      <MarkdownMessage content={m.text} />
+                      <div className="mt-1.5 flex justify-end border-t border-[var(--border-subtle)] pt-1">
+                        <SpeakButton text={m.text} label="Listen" />
+                      </div>
+                    </>
+                  ) : (
+                    <p className="whitespace-pre-wrap">{m.text}</p>
+                  )}
                 </div>
               ))
             )}

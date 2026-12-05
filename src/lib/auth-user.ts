@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient, isServerSupabaseConfigured } from "@/lib/supabase/server";
 
@@ -13,7 +14,7 @@ export interface AuthenticatedContext {
   shareHoursWithPartner: boolean;
 }
 
-export async function getAuthenticatedContext(): Promise<AuthenticatedContext | null> {
+export const getAuthenticatedContext = cache(async (): Promise<AuthenticatedContext | null> => {
   if (!isServerSupabaseConfigured()) return null;
 
   const supabase = await createServerSupabaseClient();
@@ -42,7 +43,7 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
     shareStreakWithPartner: Boolean(profile?.share_streak_with_partner),
     shareHoursWithPartner: Boolean(profile?.share_hours_with_partner),
   };
-}
+});
 
 export async function requireAuthenticatedContext(): Promise<AuthenticatedContext> {
   if (!isServerSupabaseConfigured()) {

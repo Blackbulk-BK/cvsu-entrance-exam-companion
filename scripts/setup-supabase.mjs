@@ -31,8 +31,12 @@ async function runQuery(sql, label) {
 }
 
 async function main() {
+  const onlyFile = process.argv[2];
   const migrationsDir = path.join(process.cwd(), "supabase", "migrations");
-  const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+  const files = fs
+    .readdirSync(migrationsDir)
+    .filter((f) => f.endsWith(".sql") && (!onlyFile || f === onlyFile))
+    .sort();
   for (const file of files) {
     const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
     await runQuery(sql, file);

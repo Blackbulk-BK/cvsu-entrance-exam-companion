@@ -126,6 +126,7 @@ export function ModulesClient({
           key={category.slug}
           topicTitle={category.title}
           categorySlug={category.slug}
+          lessonContext={`${category.description} Strategy: ${category.strategyName} (${category.strategySummary}). Subtopics: ${category.subtopics.map((s) => `${s.title}: ${s.keyRules.join(" ")} Example: ${s.workedExample.prompt} -> ${s.workedExample.answer}`).join(" | ")}`}
           fallbackScript={`${category.title}. Time limit is ${category.timeLimitMinutes} minutes for ${category.typicalItems}. ${category.description} Key strategy: ${category.strategyName}. ${category.strategySummary}`}
         />
       </div>

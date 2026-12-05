@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CURRICULUM_CATEGORIES } from "@/lib/curriculum/data";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import { useSound } from "@/components/SoundProvider";
 import { CoachMascotVector } from "@/components/VectorIllustrations";
-import { Bot, BookmarkPlus, Maximize2, Presentation, Printer, Send } from "lucide-react";
+import { MarkdownMessage } from "@/components/MarkdownMessage";
+import { SpeakButton } from "@/components/SpeakButton";
+import { Bot, BookmarkPlus, Maximize2, Presentation, Printer, Send, Trash2 } from "lucide-react";
 
 interface SlideItem {
   heading: string;
@@ -22,6 +23,13 @@ interface GeneratedPresentation {
   slides: SlideItem[];
 }
 
+interface ChatMsg {
+  id?: string;
+  role: "user" | "assistant";
+  text: string;
+  meta?: string;
+}
+
 const COACH_PRESETS = [
   "What should I study on December 5?",
   "Play a quick 3-question speed game with me!",
@@ -30,6 +38,8 @@ const COACH_PRESETS = [
   "Show speed shortcuts and common exam traps.",
   "Recommend what I should study next based on my performance.",
 ];
+
+const CONTEXT_KEY = "coach-main";
 
 export function CoachClient({
   userId,
@@ -40,25 +50,62 @@ export function CoachClient({
   initialCategory?: string;
   savedPresentations: Array<{ id: string; title: string; slides_json: GeneratedPresentation }>;
 }) {
-  const { play } = useSound();
   const [tab, setTab] = useState<"coach" | "slides">("coach");
   const [categorySlug, setCategorySlug] = useState(initialCategory || "numerical");
   const [includePerf, setIncludePerf] = useState(true);
   const [prompt, setPrompt] = useState("");
-  const [messages, setMessages] = useState<
-    Array<{ role: "user" | "assistant"; text: string; meta?: string }>
-  >([]);
+  const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
 
-  // Presentation state
   const [slideTopic, setSlideTopic] = useState("Misaligned decimal operations");
   const [activePres, setActivePres] = useState<GeneratedPresentation | null>(
     savedPresentations[0]?.slides_json ?? null
   );
   const [slideIndex, setSlideIndex] = useState(0);
   const [fullscreenSlide, setFullscreenSlide] = useState(false);
+
+  // Load persisted chat history automatically
+  useEffect(() => {
+    const loadHistory = async () => {
+      try {
+        const res = await fetch(`/api/chats?contextKey=${encodeURIComponent(CONTEXT_KEY)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.messages)) {
+          setMessages(
+            data.messages.map((m: { id: string; role: "user" | "assistant"; content: string; meta?: string }) => ({
+              id: m.id,
+              role: m.role,
+              text: m.content,
+              meta: m.meta,
+            }))
+          );
+        }
+      } catch {
+        // Ignore
+      }
+    };
+    void loadHistory();
+  }, []);
+
+  const persistMessage = async (role: "user" | "assistant", content: string, meta = "") => {
+    try {
+      await fetch("/api/chats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contextKey: CONTEXT_KEY, role, content, meta }),
+      });
+    } catch {
+      // Non-blocking
+    }
+  };
+
+  const clearHistory = async () => {
+    setMessages([]);
+    await fetch(`/api/chats?contextKey=${encodeURIComponent(CONTEXT_KEY)}`, { method: "DELETE" });
+  };
 
   const askCoach = async (customPrompt?: string) => {
     const q = (customPrompt ?? prompt).trim();
@@ -68,6 +115,7 @@ export function CoachClient({
     setMessages((prev) => [...prev, { role: "user", text: q }]);
     if (!customPrompt) setPrompt("");
     setLoading(true);
+    void persistMessage("user", q);
 
     try {
       const res = await fetch("/api/ai", {
@@ -85,15 +133,9 @@ export function CoachClient({
         setError(data.error || "AI Coach unavailable right now.");
         return;
       }
-      play("correct");
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          text: data.text,
-          meta: `${data.sourceLabel} • ${data.provider} (${data.model})${data.fallbackUsed ? " [fallback]" : ""}`,
-        },
-      ]);
+      const meta = `${data.sourceLabel} • ${data.provider} (${data.model})${data.fallbackUsed ? " [fallback]" : ""}`;
+      setMessages((prev) => [...prev, { role: "assistant", text: data.text, meta }]);
+      void persistMessage("assistant", data.text, meta);
     } catch {
       setError("Network error contacting AI Coach.");
     } finally {
@@ -164,7 +206,7 @@ export function CoachClient({
           <CoachMascotVector className="h-14 w-14 shrink-0" />
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-              Meet Coach Pip • Schedule &amp; Study Access
+              Meet Coach Pip • Auto-Saved Chats &amp; Schedule Access
             </p>
             <h1 className="text-2xl font-extrabold">AI Study Tutor &amp; Lesson Slides</h1>
           </div>
@@ -233,43 +275,62 @@ export function CoachClient({
                   key={preset}
                   type="button"
                   disabled={loading}
-                  onClick={() => askCoach(preset)}
+                  onClick={() => void askCoach(preset)}
                   className="btn-secondary block w-full px-2.5 py-1.5 text-left text-xs"
                 >
                   {preset}
                 </button>
               ))}
             </div>
+
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void clearHistory()}
+                className="btn-secondary flex w-full items-center justify-center gap-1.5 py-1.5 text-xs text-[var(--danger)]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Clear Saved Chat</span>
+              </button>
+            )}
           </div>
 
           <div className="surface-card p-5 lg:col-span-2 flex flex-col justify-between min-h-[460px]">
-            <div className="space-y-4 overflow-y-auto max-h-[500px] pr-1">
+            <div className="space-y-4 overflow-y-auto max-h-[520px] pr-1">
               {messages.length === 0 ? (
                 <p className="text-sm text-[var(--text-secondary)]">
-                  Select a quick prompt or ask any question about CvSU entrance exam concepts, shortcuts, or practice items. AI-generated questions are always labeled as practice material.
+                  Select a quick prompt or ask any question about CvSU entrance exam concepts, schedule dates (like December 5), or practice items. Your chat saves automatically!
                 </p>
               ) : (
                 messages.map((m, idx) => (
                   <div
-                    key={idx}
-                    className={`rounded-md p-3.5 text-sm whitespace-pre-wrap ${
+                    key={m.id ?? idx}
+                    className={`rounded-xl p-3.5 text-sm ${
                       m.role === "user"
-                        ? "bg-[var(--bg-tint)] ml-8"
-                        : "border border-[var(--border-subtle)] bg-[var(--bg-muted)] mr-4"
+                        ? "bg-[var(--bg-tint)] ml-6 sm:ml-10 font-medium"
+                        : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] mr-2 sm:mr-6"
                     }`}
                   >
-                    <p>{m.text}</p>
+                    {m.role === "assistant" ? (
+                      <MarkdownMessage content={m.text} />
+                    ) : (
+                      <p className="whitespace-pre-wrap">{m.text}</p>
+                    )}
+
                     {m.role === "assistant" && (
-                      <div className="mt-2 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--text-muted)]">
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--text-muted)]">
                         <span>{m.meta}</span>
-                        <button
-                          type="button"
-                          onClick={() => saveReplyToLearnings(m.text)}
-                          className="flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline"
-                        >
-                          <BookmarkPlus className="h-3.5 w-3.5" />
-                          <span>Save to Learnings</span>
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <SpeakButton text={m.text} label="Listen" />
+                          <button
+                            type="button"
+                            onClick={() => void saveReplyToLearnings(m.text)}
+                            className="flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline"
+                          >
+                            <BookmarkPlus className="h-3.5 w-3.5" />
+                            <span>Save</span>
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -335,6 +396,10 @@ export function CoachClient({
                   <h2 className="text-lg font-bold">{activePres.title}</h2>
                 </div>
                 <div className="flex gap-2">
+                  <SpeakButton
+                    text={`${currentSlide.heading}. ${(currentSlide.bullets ?? []).join(". ")}`}
+                    label="Read Slide"
+                  />
                   <button
                     type="button"
                     onClick={() => window.print()}
@@ -349,7 +414,7 @@ export function CoachClient({
                     className="btn-secondary flex items-center gap-1 px-2.5 py-1.5 text-xs"
                   >
                     <Maximize2 className="h-3.5 w-3.5" />
-                    <span>{fullscreenSlide ? "Exit Full Screen" : "Full Screen"}</span>
+                    <span>{fullscreenSlide ? "Exit" : "Full Screen"}</span>
                   </button>
                 </div>
               </div>

@@ -3,6 +3,8 @@
 import React, { useMemo, useState } from "react";
 import { CURRICULUM_CATEGORIES } from "@/lib/curriculum/data";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { MarkdownMessage } from "@/components/MarkdownMessage";
+import { SpeakButton } from "@/components/SpeakButton";
 import { Bookmark, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 
 export interface NotebookRecord {
@@ -353,9 +355,12 @@ export function NotebookClient({
                   </div>
 
                   {aiOutput && (
-                    <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-3 text-xs whitespace-pre-wrap max-h-64 overflow-y-auto space-y-1.5">
-                      <p>{aiOutput}</p>
-                      {aiMeta && <p className="text-[10px] text-[var(--text-muted)]">{aiMeta}</p>}
+                    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs max-h-72 overflow-y-auto space-y-2">
+                      <MarkdownMessage content={aiOutput} />
+                      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-1.5">
+                        {aiMeta ? <span className="text-[10px] text-[var(--text-muted)]">{aiMeta}</span> : <span />}
+                        <SpeakButton text={aiOutput} label="Listen" />
+                      </div>
                     </div>
                   )}
                 </div>
