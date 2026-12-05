@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { CURRICULUM_CATEGORIES } from "@/lib/curriculum/data";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { useSound } from "@/components/SoundProvider";
+import { CoachMascotVector } from "@/components/VectorIllustrations";
 import { Bot, BookmarkPlus, Maximize2, Presentation, Printer, Send } from "lucide-react";
 
 interface SlideItem {
@@ -21,11 +23,11 @@ interface GeneratedPresentation {
 }
 
 const COACH_PRESETS = [
-  "Teach this topic from the beginning following the coaching workflow.",
-  "Explain the core concept in simpler language.",
+  "What should I study on December 5?",
+  "Play a quick 3-question speed game with me!",
+  "Explain this topic like I'm 12 with a fun analogy.",
   "Show 3 step-by-step worked examples.",
   "Show speed shortcuts and common exam traps.",
-  "Generate 3 practice questions (with answers hidden until the end).",
   "Recommend what I should study next based on my performance.",
 ];
 
@@ -38,6 +40,7 @@ export function CoachClient({
   initialCategory?: string;
   savedPresentations: Array<{ id: string; title: string; slides_json: GeneratedPresentation }>;
 }) {
+  const { play } = useSound();
   const [tab, setTab] = useState<"coach" | "slides">("coach");
   const [categorySlug, setCategorySlug] = useState(initialCategory || "numerical");
   const [includePerf, setIncludePerf] = useState(true);
@@ -82,6 +85,7 @@ export function CoachClient({
         setError(data.error || "AI Coach unavailable right now.");
         return;
       }
+      play("correct");
       setMessages((prev) => [
         ...prev,
         {
@@ -155,12 +159,15 @@ export function CoachClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-secondary)]">
-            Groq + Gemini Server-Side AI
-          </p>
-          <h1 className="text-2xl font-bold">AI Study Coach &amp; Lesson Slides</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <CoachMascotVector className="h-14 w-14 shrink-0" />
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+              Meet Coach Pip • Schedule &amp; Study Access
+            </p>
+            <h1 className="text-2xl font-extrabold">AI Study Tutor &amp; Lesson Slides</h1>
+          </div>
         </div>
         <div className="flex gap-2">
           <button

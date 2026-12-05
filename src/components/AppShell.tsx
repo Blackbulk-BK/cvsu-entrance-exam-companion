@@ -26,8 +26,11 @@ import {
   LogOut,
   Info,
   ListChecks,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
+import { useSound } from "./SoundProvider";
 import { createBrowserSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { FloatingStudyDock } from "./FloatingStudyDock";
 
@@ -41,7 +44,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Core",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/study-plan", label: "My Study Plan", icon: ListChecks },
+      { href: "/study-plan", label: "31-Day Plan", icon: ListChecks },
       { href: "/calendar", label: "Study Calendar", icon: CalendarDays },
       { href: "/modules", label: "Learning Modules", icon: BookOpen },
     ],
@@ -49,7 +52,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "AI & Study Tools",
     items: [
-      { href: "/coach", label: "AI Study Coach", icon: Bot },
+      { href: "/coach", label: "AI Tutor & Slides", icon: Bot },
       { href: "/notebook", label: "AI Notebook", icon: NotebookPen },
       { href: "/flashcards", label: "Flashcards", icon: Layers },
       { href: "/notes", label: "My Notes & OCR", icon: FileText },
@@ -66,15 +69,23 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Space & Resources",
+    label: "Space & Goals",
     items: [
+      { href: "/achievements", label: "Goals & Badges", icon: Trophy },
       { href: "/shared", label: "Shared Study Space", icon: Users },
-      { href: "/achievements", label: "Achievements & Goals", icon: Trophy },
       { href: "/resources", label: "Resource Library", icon: Library },
       { href: "/settings", label: "Settings", icon: Settings },
       { href: "/about", label: "About", icon: Info },
     ],
   },
+];
+
+const MOBILE_BOTTOM_TABS = [
+  { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+  { href: "/study-plan", label: "Plan", icon: ListChecks },
+  { href: "/calendar", label: "Study", icon: CalendarDays },
+  { href: "/quizzes", label: "Quiz", icon: ClipboardCheck },
+  { href: "/coach", label: "Tutor", icon: Bot },
 ];
 
 export function AppShell({
@@ -87,6 +98,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { theme, setTheme } = useTheme();
+  const { muted, toggleMute, play } = useSound();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLogout = async () => {
@@ -99,6 +111,7 @@ export function AppShell({
   };
 
   const toggleTheme = () => {
+    play("click");
     setTheme(theme === "dark" ? "light" : "dark");
   };
 
@@ -106,16 +119,16 @@ export function AppShell({
     <div className="flex h-full flex-col justify-between p-4">
       <div>
         <div className="mb-5 flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
-          <Link href="/dashboard" className="block">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-secondary)]">
+          <Link href="/dashboard" className="block" onClick={() => setMobileOpen(false)}>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-secondary)]">
               CvSU Indang
             </p>
-            <h1 className="text-base font-bold text-[var(--text-primary)]">
+            <h1 className="text-base font-extrabold text-[var(--text-primary)]">
               Exam Companion
             </h1>
           </Link>
           {username && (
-            <span className="rounded bg-[var(--bg-tint)] px-2 py-0.5 text-xs font-semibold text-[var(--brand-primary)]">
+            <span className="rounded-full bg-[var(--bg-tint)] border border-[var(--brand-primary)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-primary)]">
               {username}
             </span>
           )}
@@ -124,7 +137,7 @@ export function AppShell({
         <nav aria-label="Primary navigation" className="space-y-5">
           {NAV_GROUPS.map((group) => (
             <div key={group.label}>
-              <p className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              <p className="mb-1.5 px-2 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 {group.label}
               </p>
               <ul className="space-y-0.5">
@@ -135,10 +148,13 @@ export function AppShell({
                     <li key={item.href}>
                       <Link
                         href={item.href}
-                        onClick={() => setMobileOpen(false)}
-                        className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors ${
+                        onClick={() => {
+                          play("click");
+                          setMobileOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors ${
                           active
-                            ? "bg-[var(--bg-tint)] text-[var(--brand-primary)] font-semibold"
+                            ? "bg-[var(--bg-tint)] text-[var(--brand-primary)] border border-[var(--brand-primary)]/30"
                             : "text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
                         }`}
                       >
@@ -155,26 +171,35 @@ export function AppShell({
       </div>
 
       <div className="mt-6 space-y-2 border-t border-[var(--border-subtle)] pt-4">
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={toggleTheme}
-            className="btn-secondary flex flex-1 items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs"
+            className="btn-secondary flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs"
             aria-label="Toggle color theme"
           >
-            {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+            {theme === "dark" ? <Sun className="h-3.5 w-3.5 text-amber-500" /> : <Moon className="h-3.5 w-3.5 text-blue-500" />}
+            <span>{theme === "dark" ? "Light" : "Dark"}</span>
           </button>
           <button
             type="button"
-            onClick={handleLogout}
-            className="btn-secondary flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs text-[var(--danger)]"
-            aria-label="Sign out"
+            onClick={toggleMute}
+            className="btn-secondary flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs"
+            aria-label={muted ? "Unmute sound effects" : "Mute sound effects"}
           >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Sign out</span>
+            {muted ? <VolumeX className="h-3.5 w-3.5 text-[var(--text-muted)]" /> : <Volume2 className="h-3.5 w-3.5 text-[var(--brand-primary)]" />}
+            <span>{muted ? "Muted" : "Sound"}</span>
           </button>
         </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="btn-secondary flex w-full items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs text-[var(--danger)]"
+          aria-label="Sign out"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          <span>Sign out</span>
+        </button>
         <p className="text-center text-[11px] text-[var(--text-muted)]">
           Planned by Henrich G. Angeles
         </p>
@@ -189,15 +214,24 @@ export function AppShell({
         <div className="sticky top-0 h-screen overflow-y-auto">{sidebarContent}</div>
       </aside>
 
-      {/* Mobile Header + Drawer */}
+      {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 lg:hidden">
-          <Link href="/dashboard" className="text-sm font-bold text-[var(--brand-primary)]">
-            CvSU Exam Companion
+        {/* Mobile Header */}
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 lg:hidden">
+          <Link href="/dashboard" className="text-sm font-extrabold text-[var(--brand-primary)]">
+            CvSU Companion
           </Link>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleMute}
+              className="btn-secondary p-1.5"
+              aria-label={muted ? "Unmute sound" : "Mute sound"}
+            >
+              {muted ? <VolumeX className="h-4 w-4 text-[var(--text-muted)]" /> : <Volume2 className="h-4 w-4 text-[var(--brand-primary)]" />}
+            </button>
             {username && (
-              <span className="rounded bg-[var(--bg-tint)] px-2 py-0.5 text-xs font-semibold text-[var(--brand-primary)]">
+              <span className="rounded-full bg-[var(--bg-tint)] border border-[var(--brand-primary)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-primary)]">
                 {username}
               </span>
             )}
@@ -213,22 +247,47 @@ export function AppShell({
         </header>
 
         {mobileOpen && (
-          <div className="no-print fixed inset-0 z-40 flex lg:hidden">
-            <div className="w-72 max-w-[85vw] overflow-y-auto bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] shadow-lg">
+          <div className="no-print fixed inset-0 z-50 flex lg:hidden">
+            <div className="w-72 max-w-[85vw] overflow-y-auto bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] shadow-xl">
               {sidebarContent}
             </div>
             <div
-              className="flex-1 bg-black/40"
+              className="flex-1 bg-black/45"
               onClick={() => setMobileOpen(false)}
               aria-hidden="true"
             />
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-5 pb-36 sm:px-6 lg:px-8 lg:pb-24">
           {children}
         </main>
+
         <FloatingStudyDock />
+
+        {/* Mobile Bottom Quick-Access Bar */}
+        <nav
+          aria-label="Mobile quick navigation"
+          className="no-print fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-1.5 lg:hidden"
+        >
+          {MOBILE_BOTTOM_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                onClick={() => play("click")}
+                className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-semibold ${
+                  active ? "text-[var(--brand-primary)] bg-[var(--bg-tint)]" : "text-[var(--text-muted)]"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{tab.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
       </div>
     </div>
   );

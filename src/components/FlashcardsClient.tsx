@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { CURRICULUM_CATEGORIES } from "@/lib/curriculum/data";
 import { scheduleNextReview, type FsrsRating } from "@/lib/fsrs";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { useSound } from "@/components/SoundProvider";
 import { Bookmark, Plus, Shuffle, Sparkles } from "lucide-react";
 
 export interface DeckRecord {
@@ -39,6 +40,7 @@ export function FlashcardsClient({
   initialDecks: DeckRecord[];
   initialCards: FlashcardRecord[];
 }) {
+  const { play } = useSound();
   const [decks, setDecks] = useState<DeckRecord[]>(initialDecks);
   const [cards, setCards] = useState<FlashcardRecord[]>(initialCards);
   const [selectedDeckId, setSelectedDeckId] = useState<string>(initialDecks[0]?.id ?? "");
@@ -199,6 +201,7 @@ export function FlashcardsClient({
       )
     );
     setFlipped(false);
+    play(rating === "again" ? "wrong" : "correct");
     setCardIndex((idx) => (idx + 1 >= deckCards.length ? 0 : idx + 1));
     setFeedbackMsg(`Scheduled next review in ${next.intervalLabel}.`);
   };
@@ -371,7 +374,10 @@ export function FlashcardsClient({
 
               <button
                 type="button"
-                onClick={() => setFlipped(!flipped)}
+                onClick={() => {
+                  play("flip");
+                  setFlipped(!flipped);
+                }}
                 className="flex min-h-[200px] w-full flex-col items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-muted)] p-6 text-center"
               >
                 <span className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">

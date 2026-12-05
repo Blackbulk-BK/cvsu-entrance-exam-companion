@@ -11,6 +11,7 @@ import { STUDY_PHASES, STUDY_PLAN_DAYS, CURRICULUM_CATEGORIES } from "../src/lib
 import { generateQuestionsForCategory } from "../src/lib/assessment/generators";
 import { validateQuestion } from "../src/lib/assessment/types";
 import { computeDashboardMetrics } from "../src/lib/analytics";
+import { CATEGORY_THEMES, computeXpSummary } from "../src/lib/gamification";
 
 describe("Manila Timezone & 31-Day Study Calendar", () => {
   it("converts UTC timestamp near midnight accurately to Asia/Manila", () => {
@@ -125,6 +126,25 @@ describe("Dashboard Analytics (Zero Fabricated Data)", () => {
     expect(m.studyStreakDays).toBe(1);
     expect(m.readiness.hasSufficientData).toBe(true);
     expect(m.readiness.score).toBeGreaterThan(0);
+  });
+});
+
+describe("Gamification XP & Category Color Themes", () => {
+  it("computes XP and level deterministically from real metrics", () => {
+    const zero = computeXpSummary({ trackedMinutes: 0, questionsAnswered: 0, completedDays: 0, flashcardsReviewed: 0 });
+    expect(zero.totalXp).toBe(0);
+    expect(zero.level).toBe(1);
+
+    const active = computeXpSummary({ trackedMinutes: 30, questionsAnswered: 20, completedDays: 1, flashcardsReviewed: 10 });
+    expect(active.totalXp).toBe(30 * 10 + 20 * 15 + 60 + 50);
+    expect(active.level).toBe(3);
+  });
+
+  it("provides vibrant vector color themes for all 7 curriculum domains", () => {
+    for (const cat of CURRICULUM_CATEGORIES) {
+      expect(CATEGORY_THEMES[cat.slug]).toBeDefined();
+      expect(CATEGORY_THEMES[cat.slug].accentHex).toMatch(/^#/);
+    }
   });
 });
 

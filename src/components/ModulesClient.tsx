@@ -5,6 +5,9 @@ import Link from "next/link";
 import { CURRICULUM_CATEGORIES, type CategorySlug } from "@/lib/curriculum/data";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { AudioOverviewPlayer } from "@/components/AudioOverviewPlayer";
+import { DomainVectorBadge } from "@/components/VectorIllustrations";
+import { CATEGORY_THEMES } from "@/lib/gamification";
+import { useSound } from "@/components/SoundProvider";
 import { CheckCircle2, Circle, Clock } from "lucide-react";
 
 export function ModulesClient({
@@ -14,6 +17,7 @@ export function ModulesClient({
   userId: string;
   initialTopicStates: Record<string, "not_started" | "in_progress" | "mastered">;
 }) {
+  const { play } = useSound();
   const [selectedCat, setSelectedCat] = useState<CategorySlug>("numerical");
   const [topicStates, setTopicStates] = useState(initialTopicStates);
 
@@ -29,6 +33,8 @@ export function ModulesClient({
           : "not_started";
 
     setTopicStates((prev) => ({ ...prev, [topicSlug]: next }));
+    if (next === "mastered") play("levelup");
+    else play("click");
 
     const supabase = createBrowserSupabaseClient();
     await supabase.from("topic_progress").upsert(
@@ -55,37 +61,50 @@ export function ModulesClient({
 
       {/* Domain Tabs */}
       <div className="flex flex-wrap gap-2">
-        {CURRICULUM_CATEGORIES.map((cat) => (
-          <button
-            key={cat.slug}
-            type="button"
-            onClick={() => setSelectedCat(cat.slug)}
-            className={
-              cat.slug === selectedCat
-                ? "btn-primary px-3 py-1.5 text-xs"
-                : "btn-secondary px-3 py-1.5 text-xs"
-            }
-          >
-            {cat.shortTitle}
-            {cat.isSafetyNet ? " (Safety Net)" : ""}
-          </button>
-        ))}
+        {CURRICULUM_CATEGORIES.map((cat) => {
+          const th = CATEGORY_THEMES[cat.slug];
+          const active = cat.slug === selectedCat;
+          return (
+            <button
+              key={cat.slug}
+              type="button"
+              onClick={() => {
+                play("click");
+                setSelectedCat(cat.slug);
+              }}
+              className={
+                active
+                  ? `btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs`
+                  : `btn-secondary flex items-center gap-1.5 px-3 py-1.5 text-xs ${th.borderClass}`
+              }
+            >
+              <DomainVectorBadge slug={cat.slug} className="h-5 w-5" />
+              <span>
+                {cat.shortTitle}
+                {cat.isSafetyNet ? " (Safety Net)" : ""}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Category Overview */}
       <div className="surface-card p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-bold text-[var(--brand-primary)]">{category.title}</h2>
-            <p className="mt-1 flex items-center gap-3 text-xs text-[var(--text-muted)]">
-              <span className="flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" /> {category.timeLimitMinutes} min strict limit
-              </span>
-              <span>Typical density: {category.typicalItems}</span>
-              <span className="rounded bg-[var(--bg-muted)] px-2 py-0.5">
-                Source: Master Study Guide
-              </span>
-            </p>
+          <div className="flex items-center gap-3">
+            <DomainVectorBadge slug={category.slug} className="h-11 w-11 shrink-0" />
+            <div>
+              <h2 className="text-xl font-extrabold text-[var(--brand-primary)]">{category.title}</h2>
+              <p className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
+                <span className="flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" /> {category.timeLimitMinutes} min strict limit
+                </span>
+                <span>Typical density: {category.typicalItems}</span>
+                <span className="rounded bg-[var(--bg-muted)] px-2 py-0.5">
+                  Source: Master Study Guide
+                </span>
+              </p>
+            </div>
           </div>
           <div className="flex gap-2">
             <Link href={`/quizzes?category=${category.slug}`} className="btn-primary px-3 py-1.5 text-xs">

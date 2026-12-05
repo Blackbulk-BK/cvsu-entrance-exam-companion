@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { SoundProvider } from "@/components/SoundProvider";
 import { PwaManager } from "@/components/PwaManager";
 
 const geistSans = Geist({
@@ -38,8 +39,10 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
-          {children}
-          <PwaManager />
+          <SoundProvider>
+            {children}
+            <PwaManager />
+          </SoundProvider>
         </ThemeProvider>
       </body>
     </html>

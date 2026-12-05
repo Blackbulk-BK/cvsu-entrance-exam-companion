@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function CalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string }>;
+  searchParams: Promise<{ date?: string; autostart?: string }>;
 }) {
   const ctx = await requireAuthenticatedContext();
   const supabase = await createServerSupabaseClient();
@@ -42,6 +42,7 @@ export default async function CalendarPage({
       userId={ctx.userId}
       todayKey={manila.dateKey}
       initialSelectedDate={params.date}
+      autoStartStudy={params.autostart === "1"}
       initialStatuses={(statuses ?? []) as DayStatusRecord[]}
       initialRecoveryTasks={(tasks ?? []) as RecoveryTaskRecord[]}
       cycleStart={prefs?.cycle_start_date ?? DEFAULT_CYCLE_START}

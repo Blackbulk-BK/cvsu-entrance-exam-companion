@@ -2,11 +2,22 @@ import Link from "next/link";
 import { requireAuthenticatedContext } from "@/lib/auth-user";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { computeDashboardMetrics } from "@/lib/analytics";
+import { CATEGORY_THEMES, computeXpSummary } from "@/lib/gamification";
 import { getDayByDate, STUDY_PLAN_DAYS } from "@/lib/curriculum/data";
 import { APP_TIMEZONE, formatReadableDate, getManilaNowInfo } from "@/lib/manila-time";
-import { Clock, CheckCircle2, Flame, Target, Sparkles, Users, ArrowRight } from "lucide-react";
-
-export const dynamic = "force-dynamic";
+import { CoachMascotVector, DomainVectorBadge } from "@/components/VectorIllustrations";
+import {
+  Clock,
+  CheckCircle2,
+  Flame,
+  Target,
+  Sparkles,
+  Users,
+  ArrowRight,
+  Play,
+  Bot,
+  Trophy,
+} from "lucide-react";
 
 export default async function DashboardPage() {
   const ctx = await requireAuthenticatedContext();
@@ -21,6 +32,7 @@ export default async function DashboardPage() {
     { data: examAttempts },
     { data: flashcardReviews },
     { data: partnerProfile },
+    { data: userGoals },
   ] = await Promise.all([
     supabase
       .from("study_sessions")
@@ -55,6 +67,12 @@ export default async function DashboardPage() {
       .neq("id", ctx.userId)
       .limit(1)
       .maybeSingle(),
+    supabase
+      .from("user_goals")
+      .select("id, title, target_value, current_value, unit, completed")
+      .eq("user_id", ctx.userId)
+      .order("created_at", { ascending: false })
+      .limit(4),
   ]);
 
   const metrics = computeDashboardMetrics(
@@ -69,6 +87,14 @@ export default async function DashboardPage() {
     manila.dateKey
   );
 
+  const completedDaysCount = (dayStatuses ?? []).filter((d) => d.status === "completed").length;
+  const xp = computeXpSummary({
+    trackedMinutes: metrics.totalTrackedMinutes,
+    questionsAnswered: metrics.questionsAnswered,
+    completedDays: completedDaysCount,
+    flashcardsReviewed: metrics.flashcardsReviewed,
+  });
+
   const todaysPlan = getDayByDate(manila.dateKey);
   const completedDates = new Set(
     (dayStatuses ?? []).filter((d) => d.status === "completed").map((d) => d.scheduled_date)
@@ -77,174 +103,225 @@ export default async function DashboardPage() {
     (d) => d.date >= manila.dateKey && !completedDates.has(d.date)
   ).slice(0, 3);
   const nextStudyDay = upcomingDays[0] ?? STUDY_PLAN_DAYS[0];
+  const activeDayToLaunch = todaysPlan ?? nextStudyDay;
 
   const maxMinutes = Math.max(30, ...metrics.dailyDurationLast7.map((d) => d.minutes));
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-secondary)]">
-            {APP_TIMEZONE} • {formatReadableDate(manila.dateKey)} • {manila.timeLabel}
-          </p>
-          <h1 className="text-2xl font-bold">Welcome back, {ctx.displayName}</h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/mock-exam" className="btn-primary px-3.5 py-2 text-sm">
-            Launch 5-Min Mock Simulator
-          </Link>
-          <Link href="/quizzes" className="btn-secondary px-3.5 py-2 text-sm">
-            Quick Practice Quiz
-          </Link>
-        </div>
-      </div>
+      {/* Gamified Hero Banner with Coach Pip & XP Bar */}
+      <section className="surface-card p-5 bg-gradient-to-br from-emerald-50/90 via-white to-blue-50/80 dark:from-emerald-950/50 dark:via-slate-900 dark:to-blue-950/40">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5">
+            <CoachMascotVector className="h-16 w-16 shrink-0" />
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                {APP_TIMEZONE} • {formatReadableDate(manila.dateKey)} • {manila.timeLabel}
+              </p>
+              <h1 className="text-xl sm:text-2xl font-extrabold">
+                Hey {ctx.displayName}! Ready to level up?
+              </h1>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-bold text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+                  Level {xp.level} • {xp.rankTitle}
+                </span>
+                <span className="font-semibold text-[var(--text-secondary)]">
+                  {xp.totalXp} XP ({xp.xpIntoLevel}/{xp.xpForNextLevel} to Lv {xp.level + 1})
+                </span>
+              </div>
+              <div className="h-2 w-full max-w-xs overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                <div
+                  className="h-full bg-gradient-to-r from-emerald-500 via-blue-500 to-violet-500 transition-all"
+                  style={{ width: `${Math.max(4, xp.progressPct)}%` }}
+                />
+              </div>
+            </div>
+          </div>
 
-      {/* Learning Overview Cards */}
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/calendar?date=${activeDayToLaunch.date}&autostart=1`}
+              className="btn-primary flex items-center gap-1.5 px-4 py-2.5 text-sm"
+            >
+              <Play className="h-4 w-4" />
+              <span>Start Day {activeDayToLaunch.dayNumber}</span>
+            </Link>
+            <Link
+              href="/coach"
+              className="btn-secondary flex items-center gap-1.5 px-3.5 py-2.5 text-sm border-blue-300 text-blue-700 dark:border-blue-700 dark:text-blue-300"
+            >
+              <Bot className="h-4 w-4" />
+              <span>Ask Tutor</span>
+            </Link>
+            <Link
+              href="/mock-exam"
+              className="btn-secondary px-3.5 py-2.5 text-sm border-orange-300 text-orange-700 dark:border-orange-700 dark:text-orange-300"
+            >
+              5-Min Mock
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Colorful Learning Overview Cards */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <StatCard
-          label="Tracked Study Time"
+          label="Study Time"
           value={`${Math.floor(metrics.totalTrackedMinutes / 60)}h ${metrics.totalTrackedMinutes % 60}m`}
           sub={`${metrics.sessionCount} session${metrics.sessionCount === 1 ? "" : "s"}`}
-          icon={<Clock className="h-4 w-4 text-[var(--brand-primary)]" />}
+          accentClass="border-emerald-300 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/20"
+          icon={<Clock className="h-4 w-4 text-emerald-600" />}
         />
         <StatCard
-          label="Topics Completed"
+          label="Topics Done"
           value={`${metrics.topicsCompleted} / ${metrics.topicsTotal}`}
-          sub={`${metrics.topicsTotal - metrics.topicsCompleted} remaining`}
-          icon={<CheckCircle2 className="h-4 w-4 text-[var(--brand-primary)]" />}
+          sub={`${metrics.topicsTotal - metrics.topicsCompleted} left`}
+          accentClass="border-blue-300 bg-blue-50/50 dark:border-blue-800 dark:bg-blue-950/20"
+          icon={<CheckCircle2 className="h-4 w-4 text-blue-600" />}
         />
         <StatCard
-          label="Practice Accuracy"
-          value={metrics.overallAccuracyPct !== null ? `${metrics.overallAccuracyPct}%` : "No attempts"}
-          sub={`${metrics.questionsAnswered} questions answered`}
-          icon={<Target className="h-4 w-4 text-[var(--brand-primary)]" />}
+          label="Accuracy"
+          value={metrics.overallAccuracyPct !== null ? `${metrics.overallAccuracyPct}%` : "No runs"}
+          sub={`${metrics.questionsAnswered} answered`}
+          accentClass="border-violet-300 bg-violet-50/50 dark:border-violet-800 dark:bg-violet-950/20"
+          icon={<Target className="h-4 w-4 text-violet-600" />}
         />
         <StatCard
-          label="Flashcards Reviewed"
+          label="Flashcards"
           value={String(metrics.flashcardsReviewed)}
           sub={
             metrics.averageQuizScorePct !== null
               ? `Avg quiz: ${metrics.averageQuizScorePct}%`
               : "Avg quiz: —"
           }
-          icon={<Sparkles className="h-4 w-4 text-[var(--brand-primary)]" />}
+          accentClass="border-teal-300 bg-teal-50/50 dark:border-teal-800 dark:bg-teal-950/20"
+          icon={<Sparkles className="h-4 w-4 text-teal-600" />}
         />
         <StatCard
           label="Study Streak"
           value={`${metrics.studyStreakDays} day${metrics.studyStreakDays === 1 ? "" : "s"}`}
-          sub={`Plan: ${metrics.curriculumCompletionPct}% complete`}
-          icon={<Flame className="h-4 w-4 text-[var(--accent-gold)]" />}
+          sub={`Plan: ${metrics.curriculumCompletionPct}%`}
+          accentClass="border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/20"
+          icon={<Flame className="h-4 w-4 text-amber-500" />}
         />
       </section>
 
-      {/* Today's Manila Focus + Readiness */}
+      {/* Today's Focus + My Goals */}
       <section className="grid gap-4 lg:grid-cols-3">
         <div className="surface-card p-5 lg:col-span-2 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">
-              {todaysPlan ? `Today's Study Entry (Day ${todaysPlan.dayNumber})` : "Next Scheduled Study Activity"}
+            <h2 className="text-base font-extrabold">
+              {todaysPlan ? `Today's Study Plan (Day ${todaysPlan.dayNumber})` : "Next Scheduled Activity"}
             </h2>
-            <Link href="/calendar" className="text-xs font-medium text-[var(--brand-primary)] hover:underline">
-              Open 31-day calendar
+            <Link href="/study-plan" className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
+              Full 31-day plan →
             </Link>
           </div>
 
-          {todaysPlan ? (
-            <div className="space-y-2">
-              <p className="text-lg font-semibold text-[var(--brand-primary)]">{todaysPlan.title}</p>
-              <p className="text-xs text-[var(--text-muted)]">
-                Recommended duration: {todaysPlan.recommendedMinutes} minutes
-              </p>
-              <ul className="list-disc pl-5 text-sm text-[var(--text-secondary)] space-y-1">
-                {todaysPlan.objectives.map((obj) => (
-                  <li key={obj}>{obj}</li>
-                ))}
-              </ul>
-              <div className="pt-2 flex flex-wrap gap-2">
-                <Link href={`/calendar?date=${todaysPlan.date}`} className="btn-primary px-3 py-1.5 text-xs">
-                  Open Today&apos;s Checklist
-                </Link>
-                <Link href="/timer" className="btn-secondary px-3 py-1.5 text-xs">
-                  Start Study Timer
-                </Link>
-              </div>
+          <div className="space-y-2.5">
+            <p className="text-lg font-extrabold text-[var(--brand-primary)]">
+              {activeDayToLaunch.title}
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              Day {activeDayToLaunch.dayNumber} ({formatReadableDate(activeDayToLaunch.date)}) • Recommended: {activeDayToLaunch.recommendedMinutes} minutes
+            </p>
+            <ul className="list-disc pl-5 text-sm text-[var(--text-secondary)] space-y-1">
+              {activeDayToLaunch.objectives.map((obj) => (
+                <li key={obj}>{obj}</li>
+              ))}
+            </ul>
+            <div className="pt-2 flex flex-wrap gap-2">
+              <Link
+                href={`/calendar?date=${activeDayToLaunch.date}&autostart=1`}
+                className="btn-primary flex items-center gap-1.5 px-3.5 py-2 text-xs"
+              >
+                <Play className="h-3.5 w-3.5" />
+                <span>Start Studying Now</span>
+              </Link>
+              <Link href="/timer" className="btn-secondary px-3 py-2 text-xs">
+                Study Timer
+              </Link>
+              <Link href="/quizzes" className="btn-secondary px-3 py-2 text-xs">
+                Quick Quiz
+              </Link>
             </div>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-sm text-[var(--text-secondary)]">
-                The 31-day review cycle runs <strong>Dec 5, 2026 – Jan 4, 2027</strong> (Asia/Manila). Next scheduled activity:
-              </p>
-              <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-3">
-                <p className="text-xs font-medium text-[var(--text-muted)]">
-                  Day {nextStudyDay.dayNumber} • {formatReadableDate(nextStudyDay.date)}
-                </p>
-                <p className="font-semibold text-[var(--text-primary)]">{nextStudyDay.title}</p>
-                <p className="text-xs text-[var(--text-secondary)] mt-1">{nextStudyDay.actionableDrill}</p>
-              </div>
-              <Link href="/calendar" className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
-                <span>Preview Full Calendar</span>
+          </div>
+        </div>
+
+        {/* Goals Widget */}
+        <div className="surface-card p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-extrabold flex items-center gap-1.5">
+              <Trophy className="h-4 w-4 text-amber-500" />
+              <span>My Goals</span>
+            </h2>
+            <Link href="/achievements" className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
+              Manage →
+            </Link>
+          </div>
+
+          {(userGoals ?? []).length === 0 ? (
+            <div className="space-y-2 text-xs text-[var(--text-secondary)]">
+              <p>Set a quick daily or weekly target to track your momentum!</p>
+              <Link href="/achievements" className="btn-secondary inline-flex items-center gap-1 px-3 py-1.5 text-xs">
+                <span>Add a Goal</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-          )}
-        </div>
-
-        <div className="surface-card p-5 space-y-3">
-          <h2 className="text-base font-semibold">Study Alignment &amp; Readiness</h2>
-          {metrics.readiness.hasSufficientData ? (
-            <>
-              <div className="text-3xl font-bold text-[var(--brand-primary)]">
-                {metrics.readiness.score}%
-              </div>
-              <div className="space-y-1.5 text-xs text-[var(--text-secondary)]">
-                <div className="flex justify-between">
-                  <span>Curriculum Coverage</span>
-                  <span>{metrics.readiness.curriculumCoveragePct}%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Practice Accuracy</span>
-                  <span>{metrics.readiness.practiceAccuracyPct ?? "—"}%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Recent Mock Score</span>
-                  <span>{metrics.readiness.recentMockPct !== null ? `${metrics.readiness.recentMockPct}%` : "No mock yet"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>14-Day Consistency</span>
-                  <span>{metrics.readiness.consistencyPct}%</span>
-                </div>
-              </div>
-            </>
           ) : (
-            <p className="text-sm text-[var(--text-secondary)]">
-              Not enough recorded data yet. Complete at least 1 study session and 10 practice questions to calculate your personal readiness indicator.
-            </p>
+            <ul className="space-y-2">
+              {(userGoals ?? []).map((g) => {
+                const pct = Math.min(
+                  100,
+                  Math.round((Number(g.current_value) / Math.max(1, Number(g.target_value))) * 100)
+                );
+                return (
+                  <li key={g.id} className="rounded-lg border border-[var(--border-subtle)] p-2.5 text-xs space-y-1">
+                    <div className="flex justify-between font-semibold">
+                      <span className={g.completed ? "line-through text-[var(--text-muted)]" : ""}>
+                        {g.title}
+                      </span>
+                      <span className="text-blue-600 dark:text-blue-400">{pct}%</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                      <div className="h-full bg-blue-500" style={{ width: `${pct}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-          <p className="text-[11px] leading-relaxed text-[var(--text-muted)] border-t border-[var(--border-subtle)] pt-2">
-            {metrics.readiness.explanation}
-          </p>
+
+          <div className="border-t border-[var(--border-subtle)] pt-2 text-xs">
+            <span className="font-semibold">Readiness: </span>
+            {metrics.readiness.hasSufficientData ? (
+              <strong className="text-[var(--brand-primary)]">{metrics.readiness.score}%</strong>
+            ) : (
+              <span className="text-[var(--text-muted)]">Complete 1 session + 10 Qs</span>
+            )}
+          </div>
         </div>
       </section>
 
-      {/* Analytics Charts (Pure SVG / CSS from Real Data) */}
+      {/* Analytics Charts */}
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="surface-card p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">Study Duration (Last 7 Days, Manila)</h2>
-            <Link href="/reports" className="text-xs text-[var(--brand-primary)] hover:underline">
-              Full Reports
+            <h2 className="text-base font-extrabold">Study Duration (Last 7 Days, Manila)</h2>
+            <Link href="/reports" className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
+              Clear Report →
             </Link>
           </div>
           <div className="flex h-36 items-end gap-2 pt-2">
             {metrics.dailyDurationLast7.map((d) => {
-              const pct = Math.max(4, Math.round((d.minutes / maxMinutes) * 100));
+              const pct = Math.max(6, Math.round((d.minutes / maxMinutes) * 100));
               return (
                 <div key={d.dateKey} className="flex flex-1 flex-col items-center gap-1.5">
-                  <span className="text-[11px] text-[var(--text-muted)]">{d.minutes}m</span>
-                  <div className="flex h-24 w-full items-end rounded bg-[var(--bg-muted)] p-0.5">
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)]">{d.minutes}m</span>
+                  <div className="flex h-24 w-full items-end rounded-lg bg-[var(--bg-muted)] p-0.5">
                     <div
-                      className="w-full rounded-sm bg-[var(--brand-primary)] transition-all"
-                      style={{ height: `${d.minutes === 0 ? 4 : pct}%`, opacity: d.minutes === 0 ? 0.25 : 1 }}
+                      className="w-full rounded-md bg-gradient-to-t from-emerald-600 to-blue-500 transition-all"
+                      style={{ height: `${d.minutes === 0 ? 6 : pct}%`, opacity: d.minutes === 0 ? 0.25 : 1 }}
                     />
                   </div>
                   <span className="text-[10px] text-[var(--text-muted)]">{d.dateKey.slice(5)}</span>
@@ -255,49 +332,52 @@ export default async function DashboardPage() {
         </div>
 
         <div className="surface-card p-5 space-y-3">
-          <h2 className="text-base font-semibold">Accuracy by Exam Category</h2>
+          <h2 className="text-base font-extrabold">Accuracy by Exam Category</h2>
           <div className="space-y-2.5">
-            {metrics.categoryBreakdown.map((cat) => (
-              <div key={cat.slug} className="space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="font-medium">{cat.title}</span>
-                  <span className="text-[var(--text-muted)]">
-                    {cat.accuracyPct !== null ? `${cat.accuracyPct}% (${cat.attempts} runs)` : "No attempts yet"}
-                  </span>
+            {metrics.categoryBreakdown.map((cat) => {
+              const theme = CATEGORY_THEMES[cat.slug];
+              return (
+                <div key={cat.slug} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-2 font-semibold">
+                      <DomainVectorBadge slug={cat.slug} className="h-5 w-5" />
+                      <span>{cat.title}</span>
+                    </span>
+                    <span className="text-[var(--text-muted)]">
+                      {cat.accuracyPct !== null ? `${cat.accuracyPct}% (${cat.attempts} runs)` : "No attempts"}
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${cat.accuracyPct ?? 0}%`,
+                        backgroundColor: theme.accentHex,
+                      }}
+                    />
+                  </div>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]">
-                  <div
-                    className="h-full bg-[var(--brand-secondary)]"
-                    style={{ width: `${cat.accuracyPct ?? 0}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
-          {metrics.strongestCategory && (
-            <p className="pt-1 text-xs text-[var(--text-secondary)]">
-              Strongest: <strong>{metrics.strongestCategory}</strong> • Focus area:{" "}
-              <strong>{metrics.weakestCategory}</strong>
-            </p>
-          )}
         </div>
       </section>
 
-      {/* Personalized Recommendations + Optional Partner Panel */}
+      {/* Recommendations + Partner Overview */}
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="surface-card p-5 space-y-2">
-          <h2 className="text-base font-semibold">Personalized Recommendations</h2>
+          <h2 className="text-base font-extrabold">Personalized Recommendations</h2>
           {metrics.weakestCategory && metrics.questionsAnswered >= 5 ? (
-            <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-3 text-sm space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--brand-secondary)]">
+            <div className="rounded-lg border border-blue-200 bg-blue-50/70 dark:border-blue-800 dark:bg-blue-950/30 p-3 text-sm space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                 Data-driven recommendation
               </p>
               <p className="text-[var(--text-secondary)]">
                 Your recorded attempts currently show the lowest accuracy in{" "}
-                <strong>{metrics.weakestCategory}</strong>. Review the core strategy guide in Learning Modules and complete a focused 5-minute drill.
+                <strong>{metrics.weakestCategory}</strong>. Try a quick Audio Overview and a 5-minute drill!
               </p>
-              <Link href="/coach" className="inline-block text-xs font-medium text-[var(--brand-primary)] hover:underline">
-                Ask AI Study Coach for targeted drills →
+              <Link href="/coach" className="inline-block text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
+                Ask Coach Pip for targeted drills →
               </Link>
             </div>
           ) : (
@@ -309,12 +389,12 @@ export default async function DashboardPage() {
 
         <div className="surface-card p-5 space-y-2">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-base font-semibold">
-              <Users className="h-4 w-4 text-[var(--brand-primary)]" />
+            <h2 className="flex items-center gap-2 text-base font-extrabold">
+              <Users className="h-4 w-4 text-violet-600" />
               <span>Partner Overview</span>
             </h2>
-            <Link href="/shared" className="text-xs text-[var(--brand-primary)] hover:underline">
-              Shared Study Space
+            <Link href="/shared" className="text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline">
+              Shared Space →
             </Link>
           </div>
           {partnerProfile ? (
@@ -322,21 +402,17 @@ export default async function DashboardPage() {
               <p>
                 Study partner: <strong>{partnerProfile.display_name}</strong>
               </p>
-              {!partnerProfile.share_progress_with_partner &&
-              !partnerProfile.share_streak_with_partner &&
-              !partnerProfile.share_hours_with_partner ? (
-                <p className="text-xs text-[var(--text-muted)]">
-                  {partnerProfile.display_name} has kept individual progress metrics private. Explicitly shared notes, decks, goals, and encouragement messages appear in Shared Study Space.
-                </p>
-              ) : (
-                <p className="text-xs text-[var(--text-muted)]">
-                  Sharing enabled for selected partner metrics. Visit Shared Study Space to collaborate.
-                </p>
-              )}
+              <p className="text-xs text-[var(--text-muted)]">
+                {!partnerProfile.share_progress_with_partner &&
+                !partnerProfile.share_streak_with_partner &&
+                !partnerProfile.share_hours_with_partner
+                  ? `${partnerProfile.display_name} keeps individual progress metrics private. Shared notes, decks, and encouragement appear in Shared Study Space.`
+                  : "Sharing enabled for selected partner metrics."}
+              </p>
             </div>
           ) : (
             <p className="text-sm text-[var(--text-secondary)]">
-              Partner account not provisioned yet. Once both Chen and Yoni are provisioned, optional shared metrics appear here.
+              Visit Shared Study Space to send study invites or encouragement messages.
             </p>
           )}
         </div>
@@ -350,19 +426,21 @@ function StatCard({
   value,
   sub,
   icon,
+  accentClass,
 }: {
   label: string;
   value: string;
   sub: string;
   icon: React.ReactNode;
+  accentClass: string;
 }) {
   return (
-    <div className="surface-card p-4 space-y-1">
-      <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+    <div className={`surface-card p-4 space-y-1 ${accentClass}`}>
+      <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-muted)]">
         <span>{label}</span>
         {icon}
       </div>
-      <p className="text-xl font-bold text-[var(--text-primary)]">{value}</p>
+      <p className="text-xl font-extrabold text-[var(--text-primary)]">{value}</p>
       <p className="text-xs text-[var(--text-secondary)]">{sub}</p>
     </div>
   );

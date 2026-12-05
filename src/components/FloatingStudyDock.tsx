@@ -153,31 +153,31 @@ export function FloatingStudyDock() {
   return (
     <>
       {/* Floating Action Pills */}
-      <div className="no-print fixed bottom-4 right-4 z-40 flex items-center gap-2">
+      <div className="no-print fixed bottom-16 right-3 z-40 flex items-center gap-2 lg:bottom-4 lg:right-4">
         <button
           type="button"
           onClick={() => setOpenPanel(openPanel === "notes" ? "none" : "notes")}
-          className="btn-secondary flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold shadow-md"
+          className="btn-secondary flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold shadow-md border-amber-400"
           aria-label="Toggle Floating Digital Notes"
         >
-          <Highlighter className="h-4 w-4 text-[var(--accent-gold)]" />
-          <span>Highlights &amp; Notes</span>
+          <Highlighter className="h-4 w-4 text-amber-500" />
+          <span>Highlights</span>
         </button>
 
         <button
           type="button"
           onClick={() => setOpenPanel(openPanel === "ai" ? "none" : "ai")}
-          className="btn-primary flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold shadow-md"
+          className="btn-primary flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold shadow-md bg-blue-600 hover:bg-blue-700"
           aria-label="Toggle Floating AI Assistant"
         >
           <Bot className="h-4 w-4" />
-          <span>Ask AI</span>
+          <span>Ask Tutor</span>
         </button>
       </div>
 
       {/* Floating Digital Notes Panel */}
       {openPanel === "notes" && (
-        <div className="no-print fixed inset-x-3 bottom-16 z-50 sm:inset-x-auto sm:right-4 sm:w-[400px] surface-card shadow-xl p-4 space-y-3 max-h-[75vh] overflow-y-auto">
+        <div className="no-print fixed inset-x-3 bottom-28 z-50 sm:inset-x-auto sm:right-4 lg:bottom-16 sm:w-[400px] surface-card shadow-xl p-4 space-y-3 max-h-[70vh] overflow-y-auto">
           <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
             <div className="flex items-center gap-1.5">
               <StickyNote className="h-4 w-4 text-[var(--brand-primary)]" />
@@ -274,7 +274,7 @@ export function FloatingStudyDock() {
 
       {/* Floating AI Assistant Panel */}
       {openPanel === "ai" && (
-        <div className="no-print fixed inset-x-3 bottom-16 z-50 sm:inset-x-auto sm:right-4 sm:w-[400px] surface-card shadow-xl p-4 space-y-3 max-h-[75vh] flex flex-col">
+        <div className="no-print fixed inset-x-3 bottom-28 z-50 sm:inset-x-auto sm:right-4 lg:bottom-16 sm:w-[400px] surface-card shadow-xl p-4 space-y-3 max-h-[70vh] flex flex-col">
           <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
             <div className="flex items-center gap-1.5">
               <Bot className="h-4 w-4 text-[var(--brand-primary)]" />

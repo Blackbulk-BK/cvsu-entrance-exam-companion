@@ -5,6 +5,7 @@ import { CURRICULUM_CATEGORIES, type CategorySlug } from "@/lib/curriculum/data"
 import { generateQuestionsForCategory } from "@/lib/assessment/generators";
 import type { AssessmentQuestion } from "@/lib/assessment/types";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { useSound } from "@/components/SoundProvider";
 import { AlertCircle, CheckCircle2, Clock, RotateCcw } from "lucide-react";
 
 export interface MistakeRecord {
@@ -26,6 +27,7 @@ export function QuizzesClient({
   initialCategory?: string;
   initialMistakes: MistakeRecord[];
 }) {
+  const { play } = useSound();
   const validCat = CURRICULUM_CATEGORIES.some((c) => c.slug === initialCategory)
     ? (initialCategory as CategorySlug)
     : "numerical";
@@ -72,6 +74,7 @@ export function QuizzesClient({
   const finishQuiz = async () => {
     if (submitted || questions.length === 0) return;
     setSubmitted(true);
+    play("levelup");
     const elapsedSec = startedAtMs ? Math.max(1, Math.round((Date.now() - startedAtMs) / 1000)) : 1;
     setDurationSeconds(elapsedSec);
 
@@ -331,7 +334,14 @@ export function QuizzesClient({
                   <button
                     key={opt}
                     type="button"
-                    onClick={() => setAnswers((prev) => ({ ...prev, [activeQ.id]: opt }))}
+                    onClick={() => {
+                      setAnswers((prev) => ({ ...prev, [activeQ.id]: opt }));
+                      if (feedbackMode === "immediate") {
+                        play(opt === activeQ.correctOption ? "correct" : "wrong");
+                      } else {
+                        play("click");
+                      }
+                    }}
                     className={`rounded-md border p-3 text-left text-sm transition-colors ${
                       selected
                         ? "border-[var(--brand-primary)] bg-[var(--bg-tint)] font-semibold"

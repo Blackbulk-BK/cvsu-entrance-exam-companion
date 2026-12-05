@@ -13,6 +13,8 @@ import { generateQuestionsForCategory } from "@/lib/assessment/generators";
 import type { AssessmentQuestion } from "@/lib/assessment/types";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { AudioOverviewPlayer } from "@/components/AudioOverviewPlayer";
+import { useSound } from "@/components/SoundProvider";
+import { CoachMascotVector, DomainVectorBadge } from "@/components/VectorIllustrations";
 import {
   BookOpen,
   Bot,
@@ -56,6 +58,7 @@ export function DayStudyWorkspace({
   const [drillAnswers, setDrillAnswers] = useState<Record<string, string>>({});
 
   // Takeaway + completion state
+  const { play } = useSound();
   const [takeaway, setTakeaway] = useState("");
   const [savingComplete, setSavingComplete] = useState(false);
 
@@ -136,6 +139,7 @@ export function DayStudyWorkspace({
         });
       }
       await onCompleteDay(day.date);
+      play("levelup");
       onClose();
     } finally {
       setSavingComplete(false);
@@ -149,11 +153,18 @@ export function DayStudyWorkspace({
     <div className="surface-card border-2 border-[var(--brand-primary)] p-5 space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-secondary)]">
-            Guided Study Session • Day {day.dayNumber} ({formatReadableDate(day.date)})
-          </p>
-          <h2 className="text-xl font-bold text-[var(--text-primary)]">{day.title}</h2>
+        <div className="flex items-center gap-3">
+          {day.categorySlugs[0] ? (
+            <DomainVectorBadge slug={day.categorySlugs[0]} className="h-11 w-11 shrink-0" />
+          ) : (
+            <CoachMascotVector className="h-11 w-11 shrink-0" />
+          )}
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-[var(--brand-secondary)]">
+              Guided Study Session • Day {day.dayNumber} ({formatReadableDate(day.date)})
+            </p>
+            <h2 className="text-lg sm:text-xl font-extrabold text-[var(--text-primary)]">{day.title}</h2>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -185,7 +196,7 @@ export function DayStudyWorkspace({
       />
 
       {/* Mode Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex gap-2 overflow-x-auto pb-1">
         <button
           type="button"
           onClick={() => setActiveTab("lesson")}
@@ -387,7 +398,10 @@ export function DayStudyWorkspace({
                     <button
                       key={opt}
                       type="button"
-                      onClick={() => setDrillAnswers((prev) => ({ ...prev, [q.id]: opt }))}
+                      onClick={() => {
+                        setDrillAnswers((prev) => ({ ...prev, [q.id]: opt }));
+                        play(opt === q.correctOption ? "correct" : "wrong");
+                      }}
                       className={`rounded border px-3 py-1.5 text-xs ${
                         sel === opt
                           ? opt === q.correctOption

@@ -9,7 +9,8 @@ import {
   STUDY_PLAN_DAYS,
 } from "@/lib/curriculum/data";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import { CheckSquare, Square } from "lucide-react";
+import { CheckSquare, Play, Square } from "lucide-react";
+import { CATEGORY_THEMES } from "@/lib/gamification";
 
 export function StudyPlanClient({
   userId,
@@ -64,24 +65,34 @@ export function StudyPlanClient({
               </div>
               <p className="text-sm text-[var(--text-secondary)]">{phase.goal}</p>
 
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                 {days.map((d) => {
                   const done = completedSet.has(d.date);
+                  const slug = d.categorySlugs[0];
+                  const theme = slug ? CATEGORY_THEMES[slug] : null;
                   return (
                     <Link
                       key={d.date}
-                      href={`/calendar?date=${d.date}`}
-                      className={`rounded-md border p-3 text-xs transition-colors ${
+                      href={`/calendar?date=${d.date}&autostart=1`}
+                      className={`flex flex-col justify-between rounded-xl border-2 p-3 text-xs transition-all hover:scale-[1.01] ${
                         done
-                          ? "border-[var(--brand-secondary)] bg-[var(--bg-tint)]"
-                          : "border-[var(--border-subtle)] hover:bg-[var(--bg-muted)]"
+                          ? "border-emerald-400 bg-emerald-50/70 dark:border-emerald-700 dark:bg-emerald-950/30"
+                          : theme
+                            ? `${theme.borderClass} ${theme.bgSoftClass}`
+                            : "border-[var(--border-subtle)] hover:bg-[var(--bg-muted)]"
                       }`}
                     >
-                      <div className="flex justify-between font-semibold">
-                        <span>Day {d.dayNumber} ({d.date.slice(5)})</span>
-                        <span>{done ? "Done" : `${d.recommendedMinutes}m`}</span>
+                      <div>
+                        <div className="flex justify-between font-bold">
+                          <span>Day {d.dayNumber} ({d.date.slice(5)})</span>
+                          <span>{done ? "Done ✓" : `${d.recommendedMinutes}m`}</span>
+                        </div>
+                        <p className="mt-1 font-semibold text-[var(--text-primary)]">{d.title}</p>
                       </div>
-                      <p className="mt-1 font-medium text-[var(--text-primary)]">{d.title}</p>
+                      <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[var(--brand-primary)]">
+                        <Play className="h-3 w-3" />
+                        <span>{done ? "Review Again" : "Start Studying"}</span>
+                      </span>
                     </Link>
                   );
                 })}

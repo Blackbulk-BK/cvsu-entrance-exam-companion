@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Lock, ArrowRight } from "lucide-react";
+import { CoachMascotVector } from "@/components/VectorIllustrations";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -44,12 +45,17 @@ export default function LoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--bg-canvas)] px-4 py-12">
       <div className="surface-card w-full max-w-md p-8">
         <div className="mb-6">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-secondary)]">
-            Private Learning Platform
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-[var(--text-primary)]">
-            CvSU Entrance Exam Companion
-          </h1>
+          <div className="mb-3 flex items-center gap-3">
+            <CoachMascotVector className="h-14 w-14 shrink-0" />
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--brand-secondary)]">
+                Private Learning Platform
+              </p>
+              <h1 className="mt-0.5 text-xl font-extrabold text-[var(--text-primary)]">
+                CvSU Exam Companion
+              </h1>
+            </div>
+          </div>
           <p className="mt-2 text-sm text-[var(--text-secondary)]">
             Sign in using just your username (<strong>Chen</strong> or <strong>Yoni</strong>) and password—no email address needed.
           </p>
