@@ -1,25 +1,34 @@
-const CACHE_NAME = "cvsu-companion-static-v1";
-const STATIC_ASSETS = [
-  "/",
+const CACHE_NAME = "cvsu-reviewer-offline-v2";
+const SHELL_ROUTES = [
+  "/dashboard",
+  "/study-plan",
+  "/calendar",
+  "/modules",
+  "/quizzes",
+  "/flashcards",
+  "/timer",
+  "/references",
+  "/resources",
   "/manifest.webmanifest",
-  "/icons/icon-192.svg",
-  "/icons/icon-512.svg",
-  "/offline.html"
+  "/offline.html",
 ];
 
-// Only cache static application shell assets and explicitly requested public study guides.
-// Never cache /api/* responses, Supabase auth tokens, or private user data.
+// Never cache /api/* responses, /auth/*, or Supabase credentials.
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => Promise.allSettled(SHELL_ROUTES.map((url) => cache.add(url))))
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
@@ -30,12 +39,23 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) return;
 
+  // Network-first for navigation, falling back to cached page so offline learning works!
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req).catch(async () => {
-        const cached = await caches.match("/offline.html");
-        return cached || new Response("Offline", { status: 503 });
-      })
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cachedPage = await caches.match(req);
+          if (cachedPage) return cachedPage;
+          const offlineFallback = await caches.match("/offline.html");
+          return offlineFallback || new Response("Offline", { status: 503 });
+        })
     );
     return;
   }

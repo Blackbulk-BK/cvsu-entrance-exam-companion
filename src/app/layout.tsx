@@ -16,14 +16,14 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CvSU Entrance Exam Companion",
+  title: "CvSU Reviewer",
   description:
     "Private full-stack, AI-powered learning platform for Chen and Yoni preparing for the CvSU Indang Entrance Examination.",
   manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#14532d",
+  themeColor: "#16a34a",
 };
 
 export default function RootLayout({
@@ -40,8 +40,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
           <SoundProvider>
-            {children}
-            <PwaManager />
+            <PwaManager>{children}</PwaManager>
           </SoundProvider>
         </ThemeProvider>
       </body>

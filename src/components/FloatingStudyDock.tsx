@@ -1,10 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Bot, Highlighter, Plus, Send, StickyNote, Trash2, X } from "lucide-react";
+import { Bot, Highlighter, Plus, Send, StickyNote, Trash2, WifiOff, X } from "lucide-react";
 import { createBrowserSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { MarkdownMessage } from "@/components/MarkdownMessage";
 import { SpeakButton } from "@/components/SpeakButton";
+import { HairoCatVector } from "@/components/VectorIllustrations";
+import { useAppEnvironment } from "@/components/PwaManager";
+import { extractQuizFromMessage, InteractiveChatQuiz } from "@/components/InteractiveChatQuiz";
 
 interface FloatingHighlightNote {
   id: string;
@@ -15,6 +18,7 @@ interface FloatingHighlightNote {
 }
 
 export function FloatingStudyDock() {
+  const { isOnline } = useAppEnvironment();
   const [openPanel, setOpenPanel] = useState<"none" | "notes" | "ai">("none");
 
   // Floating AI state
@@ -139,12 +143,12 @@ export function FloatingStudyDock() {
     setNotes((prev) => prev.map((n) => (n.id === activeNote.id ? { ...n, highlights: next } : n)));
   };
 
-  const askGlobalAi = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = aiPrompt.trim();
-    if (!q || aiLoading) return;
+  const askGlobalAi = async (e?: React.FormEvent, customPrompt?: string) => {
+    if (e) e.preventDefault();
+    const q = (customPrompt ?? aiPrompt).trim();
+    if (!q || aiLoading || !isOnline) return;
     setAiMessages((prev) => [...prev, { role: "user", text: q }]);
-    setAiPrompt("");
+    if (!customPrompt) setAiPrompt("");
     setAiLoading(true);
     void fetch("/api/chats", {
       method: "POST",
@@ -200,10 +204,10 @@ export function FloatingStudyDock() {
           type="button"
           onClick={() => setOpenPanel(openPanel === "ai" ? "none" : "ai")}
           className="btn-primary flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold shadow-md bg-blue-600 hover:bg-blue-700"
-          aria-label="Toggle Floating AI Assistant"
+          aria-label="Toggle Hairo AI Assistant"
         >
           <Bot className="h-4 w-4" />
-          <span>Ask Tutor</span>
+          <span>Ask Hairo</span>
         </button>
       </div>
 
@@ -308,14 +312,21 @@ export function FloatingStudyDock() {
       {openPanel === "ai" && (
         <div className="no-print fixed inset-x-3 bottom-28 z-50 sm:inset-x-auto sm:right-4 lg:bottom-16 sm:w-[400px] surface-card shadow-xl p-4 space-y-3 max-h-[70vh] flex flex-col">
           <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
-            <div className="flex items-center gap-1.5">
-              <Bot className="h-4 w-4 text-[var(--brand-primary)]" />
-              <h2 className="text-sm font-bold">AI Companion (Schedule &amp; Study Access)</h2>
+            <div className="flex items-center gap-2">
+              <HairoCatVector className="h-8 w-8 shrink-0" />
+              <h2 className="text-sm font-bold">Hairo AI (Schedule &amp; Quiz Access)</h2>
             </div>
             <button type="button" onClick={() => setOpenPanel("none")} aria-label="Close">
               <X className="h-4 w-4 text-[var(--text-muted)]" />
             </button>
           </div>
+
+          {!isOnline && (
+            <div className="rounded-lg border border-amber-400 bg-amber-50 dark:bg-amber-950/50 p-2 text-[11px] font-bold text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
+              <WifiOff className="h-3.5 w-3.5 shrink-0" />
+              <span>Hairo AI is offline. Connect to internet to chat.</span>
+            </div>
+          )}
 
           <div className="flex-1 overflow-y-auto space-y-2 min-h-[160px] max-h-[45vh]">
             {aiMessages.length === 0 ? (
@@ -337,41 +348,52 @@ export function FloatingStudyDock() {
                 </button>
               </div>
             ) : (
-              aiMessages.map((m, idx) => (
-                <div
-                  key={idx}
-                  className={`rounded-lg p-2.5 text-xs ${
-                    m.role === "user"
-                      ? "bg-[var(--bg-tint)] ml-6 font-medium"
-                      : "bg-[var(--bg-surface)] border border-[var(--border-subtle)] mr-2"
-                  }`}
-                >
-                  {m.role === "assistant" ? (
-                    <>
-                      <MarkdownMessage content={m.text} />
-                      <div className="mt-1.5 flex justify-end border-t border-[var(--border-subtle)] pt-1">
-                        <SpeakButton text={m.text} label="Listen" />
-                      </div>
-                    </>
-                  ) : (
-                    <p className="whitespace-pre-wrap">{m.text}</p>
-                  )}
-                </div>
-              ))
+              aiMessages.map((m, idx) => {
+                const parsedQuiz = m.role === "assistant" ? extractQuizFromMessage(m.text) : null;
+                return (
+                  <div
+                    key={idx}
+                    className={`rounded-lg p-2.5 text-xs ${
+                      m.role === "user"
+                        ? "bg-[var(--bg-tint)] ml-6 font-medium"
+                        : "bg-[var(--bg-surface)] border border-[var(--border-subtle)] mr-2"
+                    }`}
+                  >
+                    {m.role === "assistant" && parsedQuiz ? (
+                      <>
+                        {parsedQuiz.cleanMarkdown && <MarkdownMessage content={parsedQuiz.cleanMarkdown} />}
+                        {parsedQuiz.quiz && (
+                          <InteractiveChatQuiz
+                            quiz={parsedQuiz.quiz}
+                            disabled={!isOnline || aiLoading}
+                            onSubmitToHairo={(summary) => void askGlobalAi(undefined, summary)}
+                          />
+                        )}
+                        <div className="mt-1.5 flex justify-end border-t border-[var(--border-subtle)] pt-1">
+                          <SpeakButton text={parsedQuiz.cleanMarkdown || m.text} label="Listen" />
+                        </div>
+                      </>
+                    ) : (
+                      <p className="whitespace-pre-wrap">{m.text}</p>
+                    )}
+                  </div>
+                );
+              })
             )}
           </div>
 
-          <form onSubmit={askGlobalAi} className="flex gap-1.5 border-t border-[var(--border-subtle)] pt-2">
+          <form onSubmit={(e) => void askGlobalAi(e)} className="flex gap-1.5 border-t border-[var(--border-subtle)] pt-2">
             <input
               type="text"
-              placeholder="Ask AI anything..."
+              disabled={!isOnline}
+              placeholder={isOnline ? "Ask Hairo anything..." : "Offline — AI locked"}
               value={aiPrompt}
               onChange={(e) => setAiPrompt(e.target.value)}
               className="input-field text-xs"
             />
             <button
               type="submit"
-              disabled={aiLoading || !aiPrompt.trim()}
+              disabled={aiLoading || !aiPrompt.trim() || !isOnline}
               className="btn-primary flex items-center gap-1 px-3 py-1.5 text-xs shrink-0"
             >
               <Send className="h-3.5 w-3.5" />

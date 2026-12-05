@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Offline — CvSU Entrance Exam Companion</title>
+  <title>Offline — CvSU Reviewer</title>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      background: #fafaf8;
-      color: #1c2420;
+      background: #f8fafc;
+      color: #0f172a;
       margin: 0;
       min-height: 100vh;
       display: grid;
@@ -18,28 +18,30 @@
     .card {
       max-width: 440px;
       background: #ffffff;
-      border: 1px solid #e2e6e3;
-      border-radius: 10px;
+      border: 1.5px solid #dbe4ee;
+      border-radius: 14px;
       padding: 28px;
     }
-    h1 { font-size: 1.25rem; margin: 0 0 8px; color: #14532d; }
-    p { font-size: 0.95rem; line-height: 1.5; color: #4b5750; margin: 0 0 16px; }
-    button {
-      background: #14532d;
+    h1 { font-size: 1.25rem; margin: 0 0 8px; color: #16a34a; }
+    p { font-size: 0.95rem; line-height: 1.5; color: #334155; margin: 0 0 16px; }
+    a, button {
+      display: inline-block;
+      background: #16a34a;
       color: #ffffff;
       border: 0;
-      border-radius: 6px;
+      border-radius: 10px;
       padding: 10px 16px;
       font-weight: 600;
+      text-decoration: none;
       cursor: pointer;
     }
   </style>
 </head>
 <body>
   <main class="card">
-    <h1>You are currently offline</h1>
-    <p>CvSU Entrance Exam Companion requires an active connection for account sync, Supabase persistence, and AI Coach/Notebook requests. Your locally queued study changes will sync automatically once your connection returns.</p>
-    <button onclick="window.location.reload()">Try reconnecting</button>
+    <h1>You are Offline in CvSU Reviewer</h1>
+    <p>Offline study mode supports cached Learning Modules, 31-Day Plan, Quizzes, and Timer. AI Chat (Hairo), Audio Voice, and Cloud Sync require an active internet connection.</p>
+    <button onclick="window.location.reload()">Reconnect</button>
   </main>
 </body>
 </html>

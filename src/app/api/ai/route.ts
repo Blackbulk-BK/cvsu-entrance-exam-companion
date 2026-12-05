@@ -20,6 +20,7 @@ function checkRateLimit(userId: string): boolean {
 const AiRequestSchema = z.object({
   action: z.enum([
     "coach",
+    "chat_quiz",
     "notebook_qa",
     "notebook_tool",
     "presentation",
@@ -96,7 +97,7 @@ export async function POST(request: Request) {
     ).join("\n");
 
     let perfContextText = "";
-    if (req.includePerformanceContext !== false && (req.action === "coach" || req.action === "recommend_study" || req.action === "audio_overview")) {
+    if (req.includePerformanceContext !== false && (req.action === "coach" || req.action === "chat_quiz" || req.action === "recommend_study" || req.action === "audio_overview")) {
       const [{ data: recentAttempts }, { data: dayStatuses }, { data: topicProg }, { data: sessions }, { data: learnings }] =
         await Promise.all([
           supabase
@@ -149,7 +150,7 @@ export async function POST(request: Request) {
     }
 
     let systemPrompt =
-      "You are the CvSU Entrance Exam Companion AI Tutor. Be accurate, clear, and concise. Never present AI-generated questions as official CvSU exam items—always label them as practice questions. Show clear step-by-step working for calculations.";
+      "You are Hairo, the friendly white-and-black tuxedo cat AI Tutor for CvSU Reviewer (working alongside the Flying Bird Study Coach). Format all replies clearly in clean Markdown (headings, bold key points, numbered steps, bullet points). Never present AI-generated questions as official CvSU exam items—always label them as practice questions. Show clear step-by-step working for calculations.";
     let userPrompt = req.prompt ?? "";
     let jsonMode = false;
 
@@ -159,6 +160,11 @@ export async function POST(request: Request) {
           ? `\n\nActive Domain Focus: ${categoryInfo.title}. Key exam strategy: ${categoryInfo.strategyName} (${categoryInfo.strategySummary}).`
           : ""
       }${perfContextText}`;
+    } else if (req.action === "chat_quiz") {
+      systemPrompt += `\nGenerate an interactive mini-quiz right inside chat! Write a brief 1-sentence intro, then include EXACTLY ONE fenced code block labeled \`\`\`cvsu-quiz containing valid JSON with shape:\n{"title": string, "questions": [{"id": "q1", "type": "choice", "prompt": string, "options": [string, string, string, string]}, {"id": "q2", "type": "checkboxes", "prompt": string, "options": [string, string, string, string]}, {"id": "q3", "type": "word", "prompt": string, "placeholder": "Type answer..."}]}\nInclude 1 "choice" (choose letter), 1 "checkboxes" (check all matching boxes), and 1 "word" (apply a word or answer) question relevant to the requested topic. Do NOT reveal the answers yet—wait for the student to submit!${
+        categoryInfo ? `\nActive Domain Focus: ${categoryInfo.title}.` : ""
+      }`;
+      userPrompt = req.prompt || `Create a 3-question interactive quiz on ${categoryInfo?.title ?? "CvSU Entrance Exam Aptitude"}.`;
     } else if (req.action === "audio_overview") {
       systemPrompt =
         "You are creating a clear, engaging 60-to-90-second spoken Audio Overview for a student studying for the CvSU Indang Entrance Exam. Write in natural spoken sentences without markdown symbols, tables, or bullet asterisks—easy to listen to via text-to-speech. Cover: (1) what today's topic is and why it matters on the 5-minute test, (2) the key rule or shortcut, (3) one quick mental example, and (4) one encouragement tip.";

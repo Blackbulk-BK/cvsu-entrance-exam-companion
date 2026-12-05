@@ -165,3 +165,86 @@ body {
     color: #000000 !important;
   }
 }
+
+@keyframes bird-fly {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(1.5deg);
+  }
+}
+
+@keyframes bird-flap-left {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-18deg);
+  }
+}
+
+@keyframes bird-flap-right {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(18deg);
+  }
+}
+
+@keyframes cat-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-bird-fly {
+  animation: bird-fly 2.4s ease-in-out infinite;
+}
+
+.bird-wing-left {
+  transform-origin: 34px 56px;
+  animation: bird-flap-left 0.55s ease-in-out infinite;
+}
+
+.bird-wing-right {
+  transform-origin: 76px 56px;
+  animation: bird-flap-right 0.55s ease-in-out infinite;
+}
+
+.animate-cat-bob {
+  animation: cat-bob 2.8s ease-in-out infinite;
+}
+
+.animate-page-enter {
+  animation: page-enter 220ms ease-out both;
+}
+
+.surface-card {
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bird-fly,
+  .bird-wing-left,
+  .bird-wing-right,
+  .animate-cat-bob,
+  .animate-page-enter {
+    animation: none !important;
+  }
+}

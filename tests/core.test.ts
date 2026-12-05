@@ -12,6 +12,7 @@ import { generateQuestionsForCategory } from "../src/lib/assessment/generators";
 import { validateQuestion } from "../src/lib/assessment/types";
 import { computeDashboardMetrics } from "../src/lib/analytics";
 import { CATEGORY_THEMES, computeXpSummary } from "../src/lib/gamification";
+import { extractQuizFromMessage } from "../src/components/InteractiveChatQuiz";
 
 describe("Manila Timezone & 31-Day Study Calendar", () => {
   it("converts UTC timestamp near midnight accurately to Asia/Manila", () => {
@@ -145,6 +146,16 @@ describe("Gamification XP & Category Color Themes", () => {
       expect(CATEGORY_THEMES[cat.slug]).toBeDefined();
       expect(CATEGORY_THEMES[cat.slug].accentHex).toMatch(/^#/);
     }
+  });
+});
+
+describe("Interactive Chat Quiz Parser", () => {
+  it("parses cvsu-quiz blocks with choice, checkboxes, and word items cleanly", () => {
+    const sample = `Here is your mini quiz!\n\`\`\`cvsu-quiz\n{"title":"Quick Check","questions":[{"id":"q1","type":"choice","prompt":"2 + 2","options":["3","4","5","6"]},{"id":"q2","type":"checkboxes","prompt":"Pick evens","options":["2","3","4"]},{"id":"q3","type":"word","prompt":"Antonym of happy"}]}\n\`\`\``;
+    const res = extractQuizFromMessage(sample);
+    expect(res.cleanMarkdown).toBe("Here is your mini quiz!");
+    expect(res.quiz?.title).toBe("Quick Check");
+    expect(res.quiz?.questions).toHaveLength(3);
   });
 });
 

@@ -3,10 +3,12 @@
 import React, { useEffect, useState } from "react";
 import { CURRICULUM_CATEGORIES } from "@/lib/curriculum/data";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import { CoachMascotVector } from "@/components/VectorIllustrations";
+import { HairoCatVector } from "@/components/VectorIllustrations";
 import { MarkdownMessage } from "@/components/MarkdownMessage";
 import { SpeakButton } from "@/components/SpeakButton";
-import { Bot, BookmarkPlus, Maximize2, Presentation, Printer, Send, Trash2 } from "lucide-react";
+import { extractQuizFromMessage, InteractiveChatQuiz } from "@/components/InteractiveChatQuiz";
+import { useAppEnvironment } from "@/components/PwaManager";
+import { Bot, BookmarkPlus, ClipboardList, Maximize2, Presentation, Printer, Send, Trash2, WifiOff } from "lucide-react";
 
 interface SlideItem {
   heading: string;
@@ -50,6 +52,7 @@ export function CoachClient({
   initialCategory?: string;
   savedPresentations: Array<{ id: string; title: string; slides_json: GeneratedPresentation }>;
 }) {
+  const { isOnline } = useAppEnvironment();
   const [tab, setTab] = useState<"coach" | "slides">("coach");
   const [categorySlug, setCategorySlug] = useState(initialCategory || "numerical");
   const [includePerf, setIncludePerf] = useState(true);
@@ -107,9 +110,9 @@ export function CoachClient({
     await fetch(`/api/chats?contextKey=${encodeURIComponent(CONTEXT_KEY)}`, { method: "DELETE" });
   };
 
-  const askCoach = async (customPrompt?: string) => {
+  const askCoach = async (customPrompt?: string, actionOverride: "coach" | "chat_quiz" = "coach") => {
     const q = (customPrompt ?? prompt).trim();
-    if (!q || loading) return;
+    if (!q || loading || !isOnline) return;
     setError(null);
     setSavedBanner(null);
     setMessages((prev) => [...prev, { role: "user", text: q }]);
@@ -122,7 +125,7 @@ export function CoachClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "coach",
+          action: actionOverride,
           categorySlug,
           prompt: q,
           includePerformanceContext: includePerf,
@@ -203,12 +206,12 @@ export function CoachClient({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <CoachMascotVector className="h-14 w-14 shrink-0" />
+          <HairoCatVector className="h-14 w-14 shrink-0" />
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-              Meet Coach Pip • Auto-Saved Chats &amp; Schedule Access
+              Meet Hairo • Auto-Saved AI Chat &amp; Interactive Quizzes
             </p>
-            <h1 className="text-2xl font-extrabold">AI Study Tutor &amp; Lesson Slides</h1>
+            <h1 className="text-2xl font-extrabold">Hairo AI Tutor &amp; Lesson Slides</h1>
           </div>
         </div>
         <div className="flex gap-2">
@@ -218,7 +221,7 @@ export function CoachClient({
             className={tab === "coach" ? "btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs" : "btn-secondary flex items-center gap-1.5 px-3 py-1.5 text-xs"}
           >
             <Bot className="h-3.5 w-3.5" />
-            <span>AI Study Coach</span>
+            <span>Hairo AI Chat</span>
           </button>
           <button
             type="button"
@@ -230,6 +233,13 @@ export function CoachClient({
           </button>
         </div>
       </div>
+
+      {!isOnline && (
+        <div className="rounded-xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-950/50 p-3 flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-200">
+          <WifiOff className="h-4 w-4 shrink-0" />
+          <span>Hairo AI Chat &amp; Lesson Slides require internet. Switch to Learning Modules, 31-Day Plan, or Quizzes to study offline!</span>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-md border border-[var(--danger)] bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">
@@ -268,13 +278,27 @@ export function CoachClient({
 
             <div className="space-y-1.5">
               <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Quick Prompts
+                Quick Prompts &amp; Chat Quiz
               </p>
+              <button
+                type="button"
+                disabled={loading || !isOnline}
+                onClick={() =>
+                  void askCoach(
+                    `Create an interactive quiz tab for ${categorySlug} with letter choices, checkboxes, and a word question!`,
+                    "chat_quiz"
+                  )
+                }
+                className="btn-primary flex w-full items-center justify-center gap-1.5 py-2 text-xs bg-blue-600 hover:bg-blue-700"
+              >
+                <ClipboardList className="h-3.5 w-3.5" />
+                <span>Generate Quiz Tab in Chat</span>
+              </button>
               {COACH_PRESETS.map((preset) => (
                 <button
                   key={preset}
                   type="button"
-                  disabled={loading}
+                  disabled={loading || !isOnline}
                   onClick={() => void askCoach(preset)}
                   className="btn-secondary block w-full px-2.5 py-1.5 text-left text-xs"
                 >
@@ -302,39 +326,51 @@ export function CoachClient({
                   Select a quick prompt or ask any question about CvSU entrance exam concepts, schedule dates (like December 5), or practice items. Your chat saves automatically!
                 </p>
               ) : (
-                messages.map((m, idx) => (
-                  <div
-                    key={m.id ?? idx}
-                    className={`rounded-xl p-3.5 text-sm ${
-                      m.role === "user"
-                        ? "bg-[var(--bg-tint)] ml-6 sm:ml-10 font-medium"
-                        : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] mr-2 sm:mr-6"
-                    }`}
-                  >
-                    {m.role === "assistant" ? (
-                      <MarkdownMessage content={m.text} />
-                    ) : (
-                      <p className="whitespace-pre-wrap">{m.text}</p>
-                    )}
+                messages.map((m, idx) => {
+                  const parsedQuiz = m.role === "assistant" ? extractQuizFromMessage(m.text) : null;
+                  return (
+                    <div
+                      key={m.id ?? idx}
+                      className={`rounded-xl p-3.5 text-sm ${
+                        m.role === "user"
+                          ? "bg-[var(--bg-tint)] ml-6 sm:ml-10 font-medium"
+                          : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] mr-2 sm:mr-6"
+                      }`}
+                    >
+                      {m.role === "assistant" && parsedQuiz ? (
+                        <>
+                          {parsedQuiz.cleanMarkdown && <MarkdownMessage content={parsedQuiz.cleanMarkdown} />}
+                          {parsedQuiz.quiz && (
+                            <InteractiveChatQuiz
+                              quiz={parsedQuiz.quiz}
+                              disabled={!isOnline || loading}
+                              onSubmitToHairo={(summary) => void askCoach(summary)}
+                            />
+                          )}
+                        </>
+                      ) : (
+                        <p className="whitespace-pre-wrap">{m.text}</p>
+                      )}
 
-                    {m.role === "assistant" && (
-                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--text-muted)]">
-                        <span>{m.meta}</span>
-                        <div className="flex items-center gap-2">
-                          <SpeakButton text={m.text} label="Listen" />
-                          <button
-                            type="button"
-                            onClick={() => void saveReplyToLearnings(m.text)}
-                            className="flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline"
-                          >
-                            <BookmarkPlus className="h-3.5 w-3.5" />
-                            <span>Save</span>
-                          </button>
+                      {m.role === "assistant" && (
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--text-muted)]">
+                          <span>Hairo • {m.meta}</span>
+                          <div className="flex items-center gap-2">
+                            <SpeakButton text={parsedQuiz?.cleanMarkdown || m.text} label="Listen" />
+                            <button
+                              type="button"
+                              onClick={() => void saveReplyToLearnings(m.text)}
+                              className="flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline"
+                            >
+                              <BookmarkPlus className="h-3.5 w-3.5" />
+                              <span>Save</span>
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                ))
+                      )}
+                    </div>
+                  );
+                })
               )}
             </div>
 
@@ -349,14 +385,15 @@ export function CoachClient({
             >
               <input
                 type="text"
-                placeholder="Ask your AI Study Coach..."
+                disabled={!isOnline}
+                placeholder={isOnline ? "Ask Hairo (or type 'quiz me')..." : "Offline — Hairo requires internet"}
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 className="input-field text-sm"
               />
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !isOnline}
                 className="btn-primary flex items-center gap-1.5 px-4 text-sm shrink-0"
               >
                 <Send className="h-4 w-4" />

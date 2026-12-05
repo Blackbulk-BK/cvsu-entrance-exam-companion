@@ -28,18 +28,24 @@ import {
   ListChecks,
   Volume2,
   VolumeX,
+  Download,
+  Compass,
+  ShieldAlert,
+  HelpCircle,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 import { useSound } from "./SoundProvider";
+import { useAppEnvironment } from "./PwaManager";
 import { createBrowserSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { FloatingStudyDock } from "./FloatingStudyDock";
+import { OnboardingTour } from "./OnboardingTour";
 
 interface NavGroup {
   label: string;
   items: { href: string; label: string; icon: React.ComponentType<{ className?: string }> }[];
 }
 
-const NAV_GROUPS: NavGroup[] = [
+const STUDENT_NAV_GROUPS: NavGroup[] = [
   {
     label: "Core",
     items: [
@@ -47,12 +53,13 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/study-plan", label: "31-Day Plan", icon: ListChecks },
       { href: "/calendar", label: "Study Calendar", icon: CalendarDays },
       { href: "/modules", label: "Learning Modules", icon: BookOpen },
+      { href: "/references", label: "Daily References", icon: Compass },
     ],
   },
   {
-    label: "AI & Study Tools",
+    label: "Hairo AI & Tools",
     items: [
-      { href: "/coach", label: "AI Tutor & Slides", icon: Bot },
+      { href: "/coach", label: "Hairo AI & Slides", icon: Bot },
       { href: "/notebook", label: "AI Notebook", icon: NotebookPen },
       { href: "/flashcards", label: "Flashcards", icon: Layers },
       { href: "/notes", label: "My Notes & OCR", icon: FileText },
@@ -80,26 +87,41 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+const ADMIN_NAV_GROUPS: NavGroup[] = [
+  {
+    label: "Administration",
+    items: [{ href: "/admin", label: "Admin Portal & Stats", icon: ShieldAlert }],
+  },
+];
+
 const MOBILE_BOTTOM_TABS = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard },
   { href: "/study-plan", label: "Plan", icon: ListChecks },
   { href: "/calendar", label: "Study", icon: CalendarDays },
   { href: "/quizzes", label: "Quiz", icon: ClipboardCheck },
-  { href: "/coach", label: "Tutor", icon: Bot },
+  { href: "/coach", label: "Hairo", icon: Bot },
 ];
 
 export function AppShell({
   username,
+  role = "student",
+  hasSeenOnboarding = true,
   children,
 }: {
   username?: string;
+  role?: "student" | "admin";
+  hasSeenOnboarding?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const { muted, toggleMute, play } = useSound();
+  const { triggerInstall } = useAppEnvironment();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  const navGroups = role === "admin" ? ADMIN_NAV_GROUPS : STUDENT_NAV_GROUPS;
 
   const handleLogout = async () => {
     if (isSupabaseConfigured()) {
@@ -119,12 +141,16 @@ export function AppShell({
     <div className="flex h-full flex-col justify-between p-4">
       <div>
         <div className="mb-5 flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
-          <Link href="/dashboard" className="block" onClick={() => setMobileOpen(false)}>
+          <Link
+            href={role === "admin" ? "/admin" : "/dashboard"}
+            className="block"
+            onClick={() => setMobileOpen(false)}
+          >
             <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-secondary)]">
               CvSU Indang
             </p>
             <h1 className="text-base font-extrabold text-[var(--text-primary)]">
-              Exam Companion
+              CvSU Reviewer
             </h1>
           </Link>
           {username && (
@@ -135,7 +161,7 @@ export function AppShell({
         </div>
 
         <nav aria-label="Primary navigation" className="space-y-5">
-          {NAV_GROUPS.map((group) => (
+          {navGroups.map((group) => (
             <div key={group.label}>
               <p className="mb-1.5 px-2 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 {group.label}
@@ -172,6 +198,33 @@ export function AppShell({
       </div>
 
       <div className="mt-6 space-y-2 border-t border-[var(--border-subtle)] pt-4">
+        {role !== "admin" && (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                void triggerInstall();
+              }}
+              className="btn-secondary flex items-center justify-center gap-1 px-2 py-1.5 text-xs text-emerald-700 dark:text-emerald-300"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Install App</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                setGuideOpen(true);
+              }}
+              className="btn-secondary flex items-center justify-center gap-1 px-2 py-1.5 text-xs text-blue-700 dark:text-blue-300"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span>Site Guide</span>
+            </button>
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -192,6 +245,7 @@ export function AppShell({
             <span>{muted ? "Muted" : "Sound"}</span>
           </button>
         </div>
+
         <button
           type="button"
           onClick={handleLogout}
@@ -219,10 +273,24 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Header */}
         <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 lg:hidden">
-          <Link href="/dashboard" className="text-sm font-extrabold text-[var(--brand-primary)]">
-            CvSU Companion
+          <Link
+            href={role === "admin" ? "/admin" : "/dashboard"}
+            className="text-sm font-extrabold text-[var(--brand-primary)]"
+          >
+            CvSU Reviewer
           </Link>
           <div className="flex items-center gap-2">
+            {role !== "admin" && (
+              <button
+                type="button"
+                onClick={() => void triggerInstall()}
+                className="btn-secondary p-1.5"
+                aria-label="Install app"
+                title="Install App"
+              >
+                <Download className="h-4 w-4 text-emerald-600" />
+              </button>
+            )}
             <button
               type="button"
               onClick={toggleMute}
@@ -260,36 +328,45 @@ export function AppShell({
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-5 pb-36 sm:px-6 lg:px-8 lg:pb-24">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-5 pb-36 sm:px-6 lg:px-8 lg:pb-24 animate-page-enter">
           {children}
         </main>
 
-        <FloatingStudyDock />
+        {role !== "admin" && (
+          <>
+            <FloatingStudyDock />
+            <OnboardingTour
+              initialOpen={!hasSeenOnboarding}
+              externalOpen={guideOpen}
+              onCloseExternal={() => setGuideOpen(false)}
+            />
 
-        {/* Mobile Bottom Quick-Access Bar */}
-        <nav
-          aria-label="Mobile quick navigation"
-          className="no-print fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-1.5 lg:hidden"
-        >
-          {MOBILE_BOTTOM_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-            return (
-              <Link
-                key={tab.href}
-                href={tab.href}
-                prefetch={true}
-                onClick={() => play("click")}
-                className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-semibold ${
-                  active ? "text-[var(--brand-primary)] bg-[var(--bg-tint)]" : "text-[var(--text-muted)]"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{tab.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+            {/* Mobile Bottom Quick-Access Bar */}
+            <nav
+              aria-label="Mobile quick navigation"
+              className="no-print fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-1.5 lg:hidden"
+            >
+              {MOBILE_BOTTOM_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+                return (
+                  <Link
+                    key={tab.href}
+                    href={tab.href}
+                    prefetch={true}
+                    onClick={() => play("click")}
+                    className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-semibold ${
+                      active ? "text-[var(--brand-primary)] bg-[var(--bg-tint)]" : "text-[var(--text-muted)]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{tab.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </>
+        )}
       </div>
     </div>
   );

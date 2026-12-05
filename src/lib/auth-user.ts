@@ -5,9 +5,11 @@ import { createServerSupabaseClient, isServerSupabaseConfigured } from "@/lib/su
 export interface AuthenticatedContext {
   userId: string;
   email: string;
-  username: "Chen" | "Yoni";
+  username: string;
   displayName: string;
+  role: "student" | "admin";
   mustChangePassword: boolean;
+  hasSeenOnboarding: boolean;
   targetProgram: string;
   shareProgressWithPartner: boolean;
   shareStreakWithPartner: boolean;
@@ -30,14 +32,18 @@ export const getAuthenticatedContext = cache(async (): Promise<AuthenticatedCont
     .maybeSingle();
 
   const username =
-    profile?.username === "Yoni" || user.user_metadata?.username === "Yoni" ? "Yoni" : "Chen";
+    profile?.username ?? String(user.user_metadata?.username ?? "Student");
+  const role: "student" | "admin" =
+    profile?.role === "admin" || username.toLowerCase() === "blackbulk" ? "admin" : "student";
 
   return {
     userId: user.id,
     email: user.email ?? "",
     username,
     displayName: profile?.display_name ?? username,
+    role,
     mustChangePassword: Boolean(profile?.must_change_password),
+    hasSeenOnboarding: Boolean(profile?.has_seen_onboarding),
     targetProgram: profile?.target_program ?? "",
     shareProgressWithPartner: Boolean(profile?.share_progress_with_partner),
     shareStreakWithPartner: Boolean(profile?.share_streak_with_partner),
@@ -55,6 +61,14 @@ export async function requireAuthenticatedContext(): Promise<AuthenticatedContex
   }
   if (ctx.mustChangePassword) {
     redirect("/change-password");
+  }
+  return ctx;
+}
+
+export async function requireAdminContext(): Promise<AuthenticatedContext> {
+  const ctx = await requireAuthenticatedContext();
+  if (ctx.role !== "admin") {
+    redirect("/dashboard");
   }
   return ctx;
 }

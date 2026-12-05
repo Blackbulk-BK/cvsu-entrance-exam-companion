@@ -106,7 +106,7 @@ export async function POST(request: Request) {
       }
     }
 
-    // 2. Fallback: Gemini 2.5 Flash Neural TTS
+    // 2. Smooth Informative Neural Voice Fallback: Gemini 2.5 Flash TTS ("Aoede")
     const geminiKey = getGeminiKey();
     if (geminiKey) {
       const gRes = await fetch(
@@ -115,11 +115,19 @@ export async function POST(request: Request) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: `Read clearly and naturally: ${spokenText}` }] }],
+            contents: [
+              {
+                parts: [
+                  {
+                    text: `Speak in a smooth, warm, clear, informative tutor voice: ${spokenText}`,
+                  },
+                ],
+              },
+            ],
             generationConfig: {
               responseModalities: ["AUDIO"],
               speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } },
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } },
               },
             },
           }),
@@ -137,7 +145,7 @@ export async function POST(request: Request) {
             status: 200,
             headers: {
               "Content-Type": "audio/wav",
-              "X-TTS-Provider": "gemini-tts",
+              "X-TTS-Provider": "gemini-aoede",
               "Cache-Control": "no-store",
             },
           });

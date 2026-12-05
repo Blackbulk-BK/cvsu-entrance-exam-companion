@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireAuthenticatedContext } from "@/lib/auth-user";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { computeDashboardMetrics } from "@/lib/analytics";
@@ -21,6 +22,9 @@ import {
 
 export default async function DashboardPage() {
   const ctx = await requireAuthenticatedContext();
+  if (ctx.role === "admin") {
+    redirect("/admin");
+  }
   const supabase = await createServerSupabaseClient();
   const manila = getManilaNowInfo();
 
@@ -151,7 +155,7 @@ export default async function DashboardPage() {
               className="btn-secondary flex items-center gap-1.5 px-3.5 py-2.5 text-sm border-blue-300 text-blue-700 dark:border-blue-700 dark:text-blue-300"
             >
               <Bot className="h-4 w-4" />
-              <span>Ask Tutor</span>
+              <span>Ask Hairo</span>
             </Link>
             <Link
               href="/mock-exam"
@@ -377,7 +381,7 @@ export default async function DashboardPage() {
                 <strong>{metrics.weakestCategory}</strong>. Try a quick Audio Overview and a 5-minute drill!
               </p>
               <Link href="/coach" className="inline-block text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
-                Ask Coach Pip for targeted drills →
+                Ask Hairo for targeted drills →
               </Link>
             </div>
           ) : (

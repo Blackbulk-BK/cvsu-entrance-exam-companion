@@ -12,30 +12,41 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = LoginSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Username/email and password are required." }, { status: 400 });
+      return NextResponse.json({ error: "Name and password are required." }, { status: 400 });
     }
 
     const { identifier, password } = parsed.data;
     let emailToUse = identifier;
+    const admin = createAdminSupabaseClient();
 
     if (!identifier.includes("@")) {
-      const normalized = identifier.toLowerCase();
-      if (normalized !== "chen" && normalized !== "yoni") {
-        return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
-      }
-      const admin = createAdminSupabaseClient();
-      const targetUsername = normalized === "chen" ? "Chen" : "Yoni";
       const { data: profile } = await admin
         .from("profiles")
-        .select("id")
-        .eq("username", targetUsername)
+        .select("id, username, role")
+        .ilike("username", identifier)
         .maybeSingle();
 
       if (!profile) {
-        return NextResponse.json(
-          { error: `Account '${targetUsername}' has not been provisioned yet.` },
-          { status: 401 }
-        );
+        // Check if this user has a pending or rejected request
+        const { data: pending } = await admin
+          .from("account_requests")
+          .select("status")
+          .ilike("requested_name", identifier)
+          .maybeSingle();
+
+        if (pending?.status === "pending") {
+          return NextResponse.json(
+            { error: "Your account is pending approval by Blackbulk. Please check back once approved." },
+            { status: 403 }
+          );
+        }
+        if (pending?.status === "rejected") {
+          return NextResponse.json(
+            { error: "This account request was not approved by Blackbulk." },
+            { status: 403 }
+          );
+        }
+        return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
       }
 
       const { data: authUser } = await admin.auth.admin.getUserById(profile.id);
@@ -57,14 +68,16 @@ export async function POST(request: Request) {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("username, must_change_password")
+      .select("username, role, must_change_password, has_seen_onboarding")
       .eq("id", data.user.id)
       .maybeSingle();
 
     return NextResponse.json({
       ok: true,
-      username: profile?.username ?? "Learner",
+      username: profile?.username ?? "Student",
+      role: profile?.role ?? "student",
       mustChangePassword: Boolean(profile?.must_change_password),
+      hasSeenOnboarding: Boolean(profile?.has_seen_onboarding),
     });
   } catch {
     return NextResponse.json({ error: "Unable to sign in right now." }, { status: 500 });

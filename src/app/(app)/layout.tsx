@@ -8,5 +8,13 @@ export default async function ProtectedAppLayout({
   children: React.ReactNode;
 }) {
   const ctx = await requireAuthenticatedContext();
-  return <AppShell username={ctx.username}>{children}</AppShell>;
+  return (
+    <AppShell
+      username={ctx.username}
+      role={ctx.role}
+      hasSeenOnboarding={ctx.hasSeenOnboarding}
+    >
+      {children}
+    </AppShell>
+  );
 }

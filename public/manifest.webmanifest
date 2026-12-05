@@ -1,12 +1,12 @@
 {
-  "name": "CvSU Entrance Exam Companion",
-  "short_name": "CvSU Companion",
-  "description": "Private full-stack, AI-powered CvSU Indang entrance exam preparation platform for Chen and Yoni.",
+  "name": "CvSU Reviewer",
+  "short_name": "CvSU Reviewer",
+  "description": "Private AI-powered CvSU Indang entrance exam reviewer for Chen and Yoni.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#fafaf8",
-  "theme_color": "#14532d",
+  "background_color": "#f8fafc",
+  "theme_color": "#16a34a",
   "orientation": "any",
   "icons": [
     {

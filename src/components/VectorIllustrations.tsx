@@ -2,40 +2,115 @@ import React from "react";
 import type { CategorySlug } from "@/lib/curriculum/data";
 
 /**
- * Playful vector mascot ("Coach Pip") for CvSU Entrance Exam Companion.
+ * Animated Flying Bird Coach vector mascot.
  */
 export function CoachMascotVector({ className = "h-16 w-16" }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 96 96"
-      className={className}
+      viewBox="0 0 110 100"
+      className={`${className} animate-bird-fly`}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <circle cx="48" cy="52" r="38" fill="#DCFCE7" stroke="#16A34A" strokeWidth="3" />
+      {/* Left flapping wing */}
+      <g className="bird-wing-left">
+        <path
+          d="M32 54C16 42 8 48 12 58C16 66 26 66 34 62Z"
+          fill="#22C55E"
+          stroke="#15803D"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+      </g>
+      {/* Right flapping wing */}
+      <g className="bird-wing-right">
+        <path
+          d="M78 54C94 42 102 48 98 58C94 66 84 66 76 62Z"
+          fill="#22C55E"
+          stroke="#15803D"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+      </g>
+
       {/* Body */}
-      <ellipse cx="48" cy="58" rx="24" ry="26" fill="#15803D" />
-      <ellipse cx="48" cy="64" rx="15" ry="17" fill="#FEF3C7" />
+      <ellipse cx="55" cy="58" rx="23" ry="25" fill="#16A34A" stroke="#15803D" strokeWidth="2.2" />
+      <ellipse cx="55" cy="64" rx="14" ry="16" fill="#FEF3C7" />
+
       {/* Graduation Cap */}
-      <polygon points="48,10 20,22 48,34 76,22" fill="#2563EB" stroke="#1E3A8A" strokeWidth="2.5" strokeLinejoin="round" />
-      <rect x="35" y="26" width="26" height="8" rx="3" fill="#1D4ED8" />
-      <line x1="72" y1="23" x2="72" y2="38" stroke="#F59E0B" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="72" cy="40" r="3.5" fill="#F59E0B" />
-      {/* Expressive Eyes */}
-      <circle cx="38" cy="48" r="8.5" fill="#FFFFFF" stroke="#1E293B" strokeWidth="2" />
-      <circle cx="58" cy="48" r="8.5" fill="#FFFFFF" stroke="#1E293B" strokeWidth="2" />
-      <circle cx="39.5" cy="48" r="4" fill="#1E293B" />
-      <circle cx="59.5" cy="48" r="4" fill="#1E293B" />
-      <circle cx="41" cy="46.5" r="1.5" fill="#FFFFFF" />
-      <circle cx="61" cy="46.5" r="1.5" fill="#FFFFFF" />
+      <polygon
+        points="55,10 27,22 55,34 83,22"
+        fill="#2563EB"
+        stroke="#1E3A8A"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <rect x="42" y="26" width="26" height="8" rx="3" fill="#1D4ED8" />
+      <line x1="79" y1="23" x2="79" y2="37" stroke="#F59E0B" strokeWidth="2.8" strokeLinecap="round" />
+      <circle cx="79" cy="39" r="3.2" fill="#F59E0B" />
+
+      {/* Eyes */}
+      <circle cx="45" cy="48" r="8" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2" />
+      <circle cx="65" cy="48" r="8" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2" />
+      <circle cx="46.5" cy="48" r="3.8" fill="#0F172A" />
+      <circle cx="66.5" cy="48" r="3.8" fill="#0F172A" />
+      <circle cx="48" cy="46.5" r="1.4" fill="#FFFFFF" />
+      <circle cx="68" cy="46.5" r="1.4" fill="#FFFFFF" />
+
       {/* Beak */}
-      <polygon points="48,51 43,58 53,58" fill="#F59E0B" stroke="#B45309" strokeWidth="1.5" strokeLinejoin="round" />
-      {/* Cheeks */}
-      <circle cx="30" cy="55" r="3" fill="#FB7185" opacity="0.65" />
-      <circle cx="66" cy="55" r="3" fill="#FB7185" opacity="0.65" />
-      {/* Sparkle */}
-      <path d="M16 26L18 21L20 26L25 28L20 30L18 35L16 30L11 28L16 26Z" fill="#F59E0B" />
+      <polygon
+        points="55,51 50,58 60,58"
+        fill="#F59E0B"
+        stroke="#B45309"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="37" cy="55" r="3" fill="#FB7185" opacity="0.65" />
+      <circle cx="73" cy="55" r="3" fill="#FB7185" opacity="0.65" />
+    </svg>
+  );
+}
+
+/**
+ * Hairo — White & Black Tuxedo Cat AI Tutor vector mascot.
+ */
+export function HairoCatVector({ className = "h-12 w-12" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 96 96"
+      className={`${className} animate-cat-bob`}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <circle cx="48" cy="50" r="40" fill="#F1F5F9" stroke="#334155" strokeWidth="2.5" />
+      {/* Cat Ears */}
+      <polygon points="24,38 20,12 40,26" fill="#0F172A" stroke="#0F172A" strokeWidth="2" strokeLinejoin="round" />
+      <polygon points="26,33 24,19 36,27" fill="#FDA4AF" />
+      <polygon points="72,38 76,12 56,26" fill="#0F172A" stroke="#0F172A" strokeWidth="2" strokeLinejoin="round" />
+      <polygon points="70,33 72,19 60,27" fill="#FDA4AF" />
+
+      {/* White Face Base */}
+      <ellipse cx="48" cy="55" rx="27" ry="24" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2.4" />
+      {/* Black Tuxedo Cap / Mask */}
+      <path
+        d="M23 47C25 32 37 29 48 31C59 29 71 32 73 47C66 41 56 39 48 45C40 39 30 41 23 47Z"
+        fill="#0F172A"
+      />
+      {/* Eyes */}
+      <circle cx="37" cy="52" r="5" fill="#0F172A" />
+      <circle cx="59" cy="52" r="5" fill="#0F172A" />
+      <circle cx="38.5" cy="50.5" r="1.8" fill="#FFFFFF" />
+      <circle cx="60.5" cy="50.5" r="1.8" fill="#FFFFFF" />
+      {/* Nose & Smile */}
+      <polygon points="48,57 44.5,61 51.5,61" fill="#FB7185" />
+      <path d="M43 64C45 66 47 65 48 63C49 65 51 66 53 64" stroke="#0F172A" strokeWidth="2" strokeLinecap="round" />
+      {/* Whiskers */}
+      <path d="M18 55L29 57M17 61L29 61M78 55L67 57M79 61L67 61" stroke="#475569" strokeWidth="1.8" strokeLinecap="round" />
+      {/* Blue Collar Tag */}
+      <rect x="36" y="76" width="24" height="6" rx="3" fill="#2563EB" />
+      <circle cx="48" cy="82" r="3.5" fill="#F59E0B" />
     </svg>
   );
 }
